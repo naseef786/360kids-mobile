@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   Modal,
   Pressable,
@@ -8,7 +8,12 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { apiFetch, newIdempotencyKey } from "../api";
+import { ApiError, apiFetch, newIdempotencyKey } from "../api";
+import {
+  clearBookingIntent,
+  readBookingIntent,
+  saveBookingIntent,
+} from "../booking-intent";
 import { formatDubaiDate, formatMoney, mobileCopy } from "../i18n";
 import { CONTROL_TARGET, colors, radius, spacing } from "../theme";
 import type {
@@ -44,40 +49,53 @@ export function ActivityDetailModal({
   const [sessionId, setSessionId] = useState("");
   const [selectedChildren, setSelectedChildren] = useState<string[]>([]);
   const [policyAccepted, setPolicyAccepted] = useState(false);
+  const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  const retryKey = useRef<{ fingerprint: string; key: string } | null>(null);
 
-  useEffect(() => {
+  const loadActivityData = useCallback(async (signal?: AbortSignal) => {
     if (!activity) return;
-    let active = true;
+    setLoading(true);
+    setError("");
+    setSessions([]);
+    setChildren([]);
     setSessionId("");
     setSelectedChildren([]);
     setPolicyAccepted(false);
-    setError("");
     setSuccess("");
-
-    void Promise.all([
-      apiFetch<Page<Session>>(`/activities/${activity.id}/sessions?pageSize=20`),
-      token
-        ? apiFetch<Page<Child>>("/children?pageSize=20", { token })
-        : Promise.resolve(null),
-    ])
-      .then(([sess, kids]) => {
-        if (!active) return;
-        setSessions(sess.items);
-        if (kids) setChildren(kids.items);
-      })
-      .catch((e) => {
-        if (active) {
-          setError(e instanceof Error ? e.message : "Unable to load sessions.");
-        }
-      });
-
-    return () => {
-      active = false;
-    };
+    retryKey.current = null;
+    try {
+      const [sess, kids, intent] = await Promise.all([
+        apiFetch<Page<Session>>(`/activities/${activity.id}/sessions?pageSize=20`, { signal }),
+        token
+          ? apiFetch<Page<Child>>("/children?pageSize=20", { token, signal })
+          : Promise.resolve(null),
+        readBookingIntent(),
+      ]);
+      setSessions(sess.items);
+      if (kids) setChildren(kids.items);
+      if (
+        intent?.activityId === activity.id &&
+        sess.items.some((item) => item.id === intent.sessionId && item.capacity - item.allocated > 0)
+      ) {
+        setSessionId(intent.sessionId);
+      }
+    } catch (e) {
+      if (signal?.aborted) return;
+      setError(e instanceof Error ? e.message : "Unable to load sessions.");
+    } finally {
+      if (!signal?.aborted) setLoading(false);
+    }
   }, [activity, token]);
+
+  useEffect(() => {
+    if (!activity) return;
+    const controller = new AbortController();
+    void loadActivityData(controller.signal);
+    return () => controller.abort();
+  }, [activity, loadActivityData]);
 
   async function submitBooking() {
     if (!activity || !token) return;
@@ -95,11 +113,20 @@ export function ActivityDetailModal({
     }
     setSubmitting(true);
     setError("");
+    const fingerprint = JSON.stringify({
+      activityId: activity.id,
+      sessionId,
+      childIds: [...selectedChildren].sort(),
+      activityVersion: activity.version,
+    });
+    if (retryKey.current?.fingerprint !== fingerprint) {
+      retryKey.current = { fingerprint, key: newIdempotencyKey() };
+    }
     try {
       await apiFetch("/bookings", {
         method: "POST",
         token,
-        idempotencyKey: newIdempotencyKey(),
+        idempotencyKey: retryKey.current.key,
         body: {
           sessionId,
           activityVersion: activity.version,
@@ -107,11 +134,16 @@ export function ActivityDetailModal({
           policyAccepted: true,
         },
       });
+      retryKey.current = null;
+      await clearBookingIntent();
       setSuccess(copy.requestSent);
       setTimeout(() => {
         onBooked();
       }, 800);
     } catch (e) {
+      if (e instanceof ApiError && e.status < 500 && ![408, 429].includes(e.status)) {
+        retryKey.current = null;
+      }
       setError(e instanceof Error ? e.message : "Booking request failed.");
     } finally {
       setSubmitting(false);
@@ -148,7 +180,20 @@ export function ActivityDetailModal({
               <Text style={styles.body}>{activity.policy}</Text>
             </View>
 
-            <View style={styles.section}>
+            {loading ? (
+              <View style={styles.section} accessibilityLiveRegion="polite">
+                <Text style={styles.meta}>{locale === "ar" ? "جارٍ تحميل المواعيد…" : "Loading sessions…"}</Text>
+              </View>
+            ) : error && sessions.length === 0 ? (
+              <View style={styles.section} accessibilityLiveRegion="assertive">
+                <Text style={styles.error}>{error}</Text>
+                <ActionButton
+                  title={locale === "ar" ? "إعادة المحاولة" : "Try again"}
+                  variant="outline"
+                  onPress={() => void loadActivityData()}
+                />
+              </View>
+            ) : <View style={styles.section}>
               <Text style={styles.sectionTitle}>{copy.chooseSession}</Text>
               {sessions.length === 0 ? (
                 <Text style={styles.meta}>{copy.noSessions}</Text>
@@ -160,7 +205,12 @@ export function ActivityDetailModal({
                     <Pressable
                       key={s.id}
                       disabled={full}
-                      onPress={() => setSessionId(s.id)}
+                      accessibilityRole="radio"
+                      accessibilityState={{ checked: chosen, disabled: full }}
+                      onPress={() => {
+                        setSessionId(s.id);
+                        void saveBookingIntent(activity.id, s.id);
+                      }}
                       style={[
                         styles.option,
                         chosen && styles.optionActive,
@@ -174,7 +224,7 @@ export function ActivityDetailModal({
                   );
                 })
               )}
-            </View>
+            </View>}
 
             {!token ? (
               <ActionButton
@@ -203,6 +253,9 @@ export function ActivityDetailModal({
                   return (
                     <Pressable
                       key={c.id}
+                      accessibilityRole="checkbox"
+                      accessibilityState={{ checked }}
+                      accessibilityLabel={`${c.first_name} ${c.surname}`.trim()}
                       onPress={() =>
                         setSelectedChildren((prev) =>
                           checked
@@ -221,6 +274,8 @@ export function ActivityDetailModal({
                 })}
 
                 <Pressable
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: policyAccepted }}
                   onPress={() => setPolicyAccepted((p) => !p)}
                   style={styles.policyRow}
                 >
