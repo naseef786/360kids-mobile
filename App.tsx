@@ -11,6 +11,7 @@ import { SavedScreen } from "./src/screens/SavedScreen";
 import { BookingsScreen } from "./src/screens/BookingsScreen";
 import { ProfileScreen } from "./src/screens/ProfileScreen";
 import { ActivityDetailModal } from "./src/screens/ActivityDetailModal";
+import { readBookingIntent } from "./src/booking-intent";
 
 type Tab = "explore" | "saved" | "bookings" | "profile";
 
@@ -56,6 +57,25 @@ export default function App() {
     });
     return () => subscription.unsubscribe();
   }, [syncSession]);
+
+  useEffect(() => {
+    if (!token) return;
+    let active = true;
+    void readBookingIntent()
+      .then(async (intent) => {
+        if (!intent) return null;
+        return apiFetch<Activity>(`/activities/${intent.activityId}`, { token });
+      })
+      .then((activity) => {
+        if (active && activity) setSelectedActivity(activity);
+      })
+      .catch(() => {
+        /* The normal Explore screen remains available when a saved activity changed. */
+      });
+    return () => {
+      active = false;
+    };
+  }, [token]);
 
   async function handleToggleSave(activity: Activity): Promise<boolean> {
     if (!token) {
