@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   FlatList,
   Modal,
@@ -11,7 +11,7 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { apiFetch, newIdempotencyKey } from "../api";
+import { ApiError, apiFetch, newIdempotencyKey } from "../api";
 import {
   bookingDeadline,
   bookingStatusCopy,
@@ -47,6 +47,7 @@ export function BookingsScreen({
   const [reason, setReason] = useState("");
   const [acting, setActing] = useState(false);
   const [actionError, setActionError] = useState("");
+  const retryKey = useRef<{ fingerprint: string; key: string } | null>(null);
 
   const load = useCallback(
     async (isRefresh = false) => {
@@ -84,11 +85,21 @@ export function BookingsScreen({
     }
     setActing(true);
     setActionError("");
+    const fingerprint = JSON.stringify({
+      bookingId: booking.id,
+      version: booking.version,
+      action,
+      reason: reason.trim(),
+      childIds: [...selectedOfferChildIds].sort(),
+    });
+    if (retryKey.current?.fingerprint !== fingerprint) {
+      retryKey.current = { fingerprint, key: newIdempotencyKey() };
+    }
     try {
       await apiFetch(`/bookings/${booking.id}/actions`, {
         method: "POST",
         token,
-        idempotencyKey: newIdempotencyKey(),
+        idempotencyKey: retryKey.current.key,
         body: {
           action,
           version: booking.version,
@@ -98,10 +109,14 @@ export function BookingsScreen({
             : {}),
         },
       });
+      retryKey.current = null;
       setReason("");
       setSelected(null);
       await load(true);
     } catch (e) {
+      if (e instanceof ApiError && e.status < 500 && ![408, 429].includes(e.status)) {
+        retryKey.current = null;
+      }
       setActionError(e instanceof Error ? e.message : "Action failed.");
     } finally {
       setActing(false);

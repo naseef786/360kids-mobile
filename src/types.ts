@@ -50,6 +50,7 @@ export type Child = {
   birth_date: string | null;
   age_years: number | null;
   age_recorded_on: string | null;
+  area: string | null;
 };
 
 export type Booking = {

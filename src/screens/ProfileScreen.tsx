@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   ScrollView,
   StyleSheet,
@@ -34,30 +34,47 @@ export function ProfileScreen({
   const [children, setChildren] = useState<Child[]>([]);
   const [firstName, setFirstName] = useState("");
   const [surname, setSurname] = useState("");
-  const [ageMode, setAgeMode] = useState<"age" | "dob">("age");
-  const [ageYears, setAgeYears] = useState("");
   const [birthDate, setBirthDate] = useState("");
+  const [area, setArea] = useState("");
   const [childMsg, setChildMsg] = useState("");
   const [childErr, setChildErr] = useState("");
 
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
+  const [accountLoading, setAccountLoading] = useState(false);
+  const [accountError, setAccountError] = useState("");
+  const accountRequest = useRef(0);
 
   const loadAccountData = useCallback(async () => {
-    if (!token) return;
+    const requestId = ++accountRequest.current;
+    setChildren([]);
+    setNotifications([]);
+    setAccountError("");
+    if (!token) {
+      setAccountLoading(false);
+      return;
+    }
+    setAccountLoading(true);
     try {
       const [kids, notifs] = await Promise.all([
         apiFetch<Page<Child>>("/children", { token }),
         apiFetch<Page<NotificationItem>>("/notifications", { token }),
       ]);
+      if (requestId !== accountRequest.current) return;
       setChildren(kids.items);
       setNotifications(notifs.items);
-    } catch {
-      /* Handled via empty/retry states */
+    } catch (e) {
+      if (requestId !== accountRequest.current) return;
+      setAccountError(e instanceof Error ? e.message : "Unable to load account data.");
+    } finally {
+      if (requestId === accountRequest.current) setAccountLoading(false);
     }
   }, [token]);
 
   useEffect(() => {
     void loadAccountData();
+    return () => {
+      accountRequest.current += 1;
+    };
   }, [loadAccountData]);
 
   async function handleAuth() {
@@ -101,8 +118,12 @@ export function ProfileScreen({
     if (!token) return;
     setChildErr("");
     setChildMsg("");
-    if (!firstName.trim()) {
-      setChildErr("First name is required.");
+    if (!firstName.trim() || !surname.trim() || !birthDate.trim() || !area.trim()) {
+      setChildErr(
+        locale === "ar"
+          ? "الاسم الأول واسم العائلة وتاريخ الميلاد والمنطقة مطلوبة."
+          : "First name, surname, birth date and home area are required.",
+      );
       return;
     }
     setBusy(true);
@@ -112,16 +133,15 @@ export function ProfileScreen({
         token,
         body: {
           firstName: firstName.trim(),
-          surname: surname.trim() || undefined,
-          ...(ageMode === "dob"
-            ? { birthDate: birthDate.trim() }
-            : { ageYears: Number(ageYears) }),
+          surname: surname.trim(),
+          birthDate: birthDate.trim(),
+          area: area.trim(),
         },
       });
       setFirstName("");
       setSurname("");
-      setAgeYears("");
       setBirthDate("");
+      setArea("");
       setChildMsg("Saved.");
       await loadAccountData();
     } catch (e) {
@@ -154,6 +174,7 @@ export function ProfileScreen({
           <TextInput
             value={email}
             onChangeText={setEmail}
+            accessibilityLabel={copy.email}
             placeholder={copy.email}
             placeholderTextColor={colors.supportingText}
             keyboardType="email-address"
@@ -163,6 +184,7 @@ export function ProfileScreen({
           <TextInput
             value={password}
             onChangeText={setPassword}
+            accessibilityLabel={copy.password}
             placeholder={copy.password}
             placeholderTextColor={colors.supportingText}
             secureTextEntry
@@ -207,6 +229,21 @@ export function ProfileScreen({
       <Text style={styles.subHeading}>
         {copy.children} ({children.length})
       </Text>
+      {accountLoading ? (
+        <Text style={styles.meta} accessibilityLiveRegion="polite">
+          {locale === "ar" ? "جارٍ تحميل الحساب…" : "Loading account…"}
+        </Text>
+      ) : null}
+      {accountError ? (
+        <View style={styles.card} accessibilityLiveRegion="assertive">
+          <Text style={styles.error}>{accountError}</Text>
+          <ActionButton
+            title={locale === "ar" ? "إعادة المحاولة" : "Try again"}
+            variant="outline"
+            onPress={() => void loadAccountData()}
+          />
+        </View>
+      ) : null}
       {children.map((c) => (
         <View style={styles.childCard} key={c.id}>
           <View style={styles.avatar}>
@@ -217,9 +254,9 @@ export function ProfileScreen({
               {c.first_name} {c.surname}
             </Text>
             <Text style={styles.meta}>
-              {c.age_years !== null
-                ? `${c.age_years} yrs`
-                : c.birth_date?.slice(0, 10) ?? ""}
+              {c.birth_date && c.surname && c.area
+                ? `${c.birth_date.slice(0, 10)} · ${c.area}`
+                : copy.completeProfile}
             </Text>
           </View>
         </View>
@@ -227,52 +264,42 @@ export function ProfileScreen({
 
       <View style={styles.card}>
         <Text style={styles.bold}>{copy.addChild}</Text>
+        <Text style={styles.label}>{copy.firstName}</Text>
         <TextInput
           value={firstName}
           onChangeText={setFirstName}
+          accessibilityLabel={copy.firstName}
           placeholder={copy.firstName}
           placeholderTextColor={colors.supportingText}
           style={styles.input}
         />
+        <Text style={styles.label}>{copy.surname}</Text>
         <TextInput
           value={surname}
           onChangeText={setSurname}
+          accessibilityLabel={copy.surname}
           placeholder={copy.surname}
           placeholderTextColor={colors.supportingText}
           style={styles.input}
         />
-        <View style={styles.row}>
-          <ActionButton
-            title={copy.useAge}
-            variant={ageMode === "age" ? "primary" : "outline"}
-            onPress={() => setAgeMode("age")}
-            style={{ flex: 1 }}
-          />
-          <ActionButton
-            title={copy.useDob}
-            variant={ageMode === "dob" ? "primary" : "outline"}
-            onPress={() => setAgeMode("dob")}
-            style={{ flex: 1 }}
-          />
-        </View>
-        {ageMode === "age" ? (
-          <TextInput
-            value={ageYears}
-            onChangeText={setAgeYears}
-            placeholder={copy.ageYears}
-            placeholderTextColor={colors.supportingText}
-            keyboardType="number-pad"
-            style={styles.input}
-          />
-        ) : (
-          <TextInput
-            value={birthDate}
-            onChangeText={setBirthDate}
-            placeholder={copy.birthDate}
-            placeholderTextColor={colors.supportingText}
-            style={styles.input}
-          />
-        )}
+        <Text style={styles.label}>{copy.birthDate}</Text>
+        <TextInput
+          value={birthDate}
+          onChangeText={setBirthDate}
+          accessibilityLabel={copy.birthDate}
+          placeholder="YYYY-MM-DD"
+          placeholderTextColor={colors.supportingText}
+          style={styles.input}
+        />
+        <Text style={styles.label}>{copy.area}</Text>
+        <TextInput
+          value={area}
+          onChangeText={setArea}
+          accessibilityLabel={copy.area}
+          placeholder={copy.area}
+          placeholderTextColor={colors.supportingText}
+          style={styles.input}
+        />
         {childErr ? <Text style={styles.error}>{childErr}</Text> : null}
         {childMsg ? <Text style={styles.success}>{childMsg}</Text> : null}
         <ActionButton
@@ -352,6 +379,7 @@ const styles = StyleSheet.create({
   },
   row: { flexDirection: "row", gap: spacing.sm },
   bold: { fontSize: 15, fontWeight: "700", color: colors.text },
+  label: { fontSize: 14, fontWeight: "600", color: colors.text },
   meta: { fontSize: 13, color: colors.supportingText },
   error: { color: colors.errorText, fontSize: 14, fontWeight: "600" },
   success: { color: colors.successText, fontSize: 14, fontWeight: "600" },
