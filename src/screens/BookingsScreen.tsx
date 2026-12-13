@@ -216,7 +216,7 @@ export function BookingsScreen({
         animationType="slide"
         onRequestClose={() => setSelected(null)}
       >
-        <SafeAreaView style={styles.modalRoot}>
+        <SafeAreaView style={[styles.modalRoot, { direction: locale === "ar" ? "rtl" : "ltr" }]}>
           {selected ? (
             <ScrollView contentContainerStyle={styles.modalContent}>
               <Pressable
