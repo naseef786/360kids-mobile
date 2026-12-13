@@ -19,7 +19,7 @@ import {
   spacing,
 } from "../theme";
 import type { Activity, Locale, Page } from "../types";
-import { ActionButton, EmptyState, SkeletonCard } from "../components/Ui";
+import { ActionButton, EmptyState, PaginationBar, SkeletonCard } from "../components/Ui";
 
 export function ExploreScreen({
   locale,
@@ -37,10 +37,17 @@ export function ExploreScreen({
   const [area, setArea] = useState("");
   const [age, setAge] = useState("");
   const [category, setCategory] = useState("");
+  const [page, setPage] = useState(1);
+  const [pages, setPages] = useState(0);
+  const [total, setTotal] = useState(0);
   const [items, setItems] = useState<Activity[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    setPage(1);
+  }, [q, area, age, category]);
 
   const load = useCallback(
     async (isRefresh = false) => {
@@ -49,6 +56,7 @@ export function ExploreScreen({
       setError("");
       try {
         const params = new URLSearchParams();
+        params.set("page", String(page));
         if (q.trim()) params.set("q", q.trim());
         if (area.trim()) params.set("area", area.trim());
         if (age.trim()) params.set("age", age.trim());
@@ -59,6 +67,8 @@ export function ExploreScreen({
           { token },
         );
         setItems(data.items);
+        setPages(data.pages);
+        setTotal(data.total);
       } catch (e) {
         setError(e instanceof Error ? e.message : copy.errorLoad);
       } finally {
@@ -66,7 +76,7 @@ export function ExploreScreen({
         setRefreshing(false);
       }
     },
-    [q, area, age, category, token, copy.errorLoad],
+    [q, area, age, category, page, token, copy.errorLoad],
   );
 
   useEffect(() => {
@@ -240,6 +250,18 @@ export function ExploreScreen({
             </View>
           </Pressable>
         )}
+        ListFooterComponent={
+          !loading && !error ? (
+            <PaginationBar
+              page={page}
+              pages={pages}
+              total={total}
+              locale={locale}
+              disabled={refreshing}
+              onPageChange={setPage}
+            />
+          ) : undefined
+        }
         ListEmptyComponent={
           !loading && !error ? (
             <EmptyState

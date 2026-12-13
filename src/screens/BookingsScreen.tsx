@@ -24,6 +24,7 @@ import type { Booking, Locale, Page } from "../types";
 import {
   ActionButton,
   EmptyState,
+  PaginationBar,
   SkeletonCard,
   StatusBadge,
 } from "../components/Ui";
@@ -38,6 +39,9 @@ export function BookingsScreen({
   onGoToProfile: () => void;
 }) {
   const copy = mobileCopy[locale].bookings;
+  const [page, setPage] = useState(1);
+  const [pages, setPages] = useState(0);
+  const [total, setTotal] = useState(0);
   const [items, setItems] = useState<Booking[]>([]);
   const [loading, setLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -56,10 +60,12 @@ export function BookingsScreen({
       else setLoading(true);
       setError("");
       try {
-        const data = await apiFetch<Page<Booking>>("/bookings?scope=parent", {
+        const data = await apiFetch<Page<Booking>>(`/bookings?scope=parent&page=${page}`, {
           token,
         });
         setItems(data.items);
+        setPages(data.pages);
+        setTotal(data.total);
       } catch (e) {
         setError(e instanceof Error ? e.message : "Unable to load bookings.");
       } finally {
@@ -67,7 +73,7 @@ export function BookingsScreen({
         setRefreshing(false);
       }
     },
-    [token],
+    [token, page],
   );
 
   useEffect(() => {
@@ -186,6 +192,18 @@ export function BookingsScreen({
             </Pressable>
           );
         }}
+        ListFooterComponent={
+          !loading && !error ? (
+            <PaginationBar
+              page={page}
+              pages={pages}
+              total={total}
+              locale={locale}
+              disabled={refreshing}
+              onPageChange={setPage}
+            />
+          ) : undefined
+        }
         ListEmptyComponent={
           !loading && !error ? (
             <EmptyState title={copy.emptyTitle} note={copy.emptyNote} />

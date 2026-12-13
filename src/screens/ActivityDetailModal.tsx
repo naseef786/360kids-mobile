@@ -24,7 +24,7 @@ import type {
   Page,
   Session,
 } from "../types";
-import { ActionButton } from "../components/Ui";
+import { ActionButton, PaginationBar } from "../components/Ui";
 
 export function ActivityDetailModal({
   activity,
@@ -45,7 +45,13 @@ export function ActivityDetailModal({
 }) {
   const copy = mobileCopy[locale].detail;
   const [sessions, setSessions] = useState<Session[]>([]);
+  const [sessionPage, setSessionPage] = useState(1);
+  const [sessionPages, setSessionPages] = useState(0);
+  const [sessionTotal, setSessionTotal] = useState(0);
   const [children, setChildren] = useState<Child[]>([]);
+  const [childPage, setChildPage] = useState(1);
+  const [childPages, setChildPages] = useState(0);
+  const [childTotal, setChildTotal] = useState(0);
   const [sessionId, setSessionId] = useState("");
   const [selectedChildren, setSelectedChildren] = useState<string[]>([]);
   const [policyAccepted, setPolicyAccepted] = useState(false);
@@ -55,12 +61,44 @@ export function ActivityDetailModal({
   const [success, setSuccess] = useState("");
   const retryKey = useRef<{ fingerprint: string; key: string } | null>(null);
 
+  const loadSessionsPage = useCallback(async (nextPage: number) => {
+    if (!activity) return;
+    try {
+      const sess = await apiFetch<Page<Session>>(`/activities/${activity.id}/sessions?page=${nextPage}&pageSize=20`);
+      setSessions(sess.items);
+      setSessionPage(sess.page);
+      setSessionPages(sess.pages);
+      setSessionTotal(sess.total);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Unable to load sessions.");
+    }
+  }, [activity]);
+
+  const loadChildrenPage = useCallback(async (nextPage: number) => {
+    if (!token) return;
+    try {
+      const kids = await apiFetch<Page<Child>>(`/children?page=${nextPage}&pageSize=20`, { token });
+      setChildren(kids.items);
+      setChildPage(kids.page);
+      setChildPages(kids.pages);
+      setChildTotal(kids.total);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Unable to load children.");
+    }
+  }, [token]);
+
   const loadActivityData = useCallback(async (signal?: AbortSignal) => {
     if (!activity) return;
     setLoading(true);
     setError("");
     setSessions([]);
+    setSessionPage(1);
+    setSessionPages(0);
+    setSessionTotal(0);
     setChildren([]);
+    setChildPage(1);
+    setChildPages(0);
+    setChildTotal(0);
     setSessionId("");
     setSelectedChildren([]);
     setPolicyAccepted(false);
@@ -68,14 +106,22 @@ export function ActivityDetailModal({
     retryKey.current = null;
     try {
       const [sess, kids, intent] = await Promise.all([
-        apiFetch<Page<Session>>(`/activities/${activity.id}/sessions?pageSize=20`, { signal }),
+        apiFetch<Page<Session>>(`/activities/${activity.id}/sessions?page=1&pageSize=20`, { signal }),
         token
-          ? apiFetch<Page<Child>>("/children?pageSize=20", { token, signal })
+          ? apiFetch<Page<Child>>("/children?page=1&pageSize=20", { token, signal })
           : Promise.resolve(null),
         readBookingIntent(),
       ]);
       setSessions(sess.items);
-      if (kids) setChildren(kids.items);
+      setSessionPage(sess.page);
+      setSessionPages(sess.pages);
+      setSessionTotal(sess.total);
+      if (kids) {
+        setChildren(kids.items);
+        setChildPage(kids.page);
+        setChildPages(kids.pages);
+        setChildTotal(kids.total);
+      }
       if (
         intent?.activityId === activity.id &&
         sess.items.some((item) => item.id === intent.sessionId && item.capacity - item.allocated > 0)
@@ -224,6 +270,13 @@ export function ActivityDetailModal({
                   );
                 })
               )}
+              <PaginationBar
+                page={sessionPage}
+                pages={sessionPages}
+                total={sessionTotal}
+                locale={locale}
+                onPageChange={(next) => void loadSessionsPage(next)}
+              />
             </View>}
 
             {!token ? (
@@ -272,6 +325,13 @@ export function ActivityDetailModal({
                     </Pressable>
                   );
                 })}
+                <PaginationBar
+                  page={childPage}
+                  pages={childPages}
+                  total={childTotal}
+                  locale={locale}
+                  onPageChange={(next) => void loadChildrenPage(next)}
+                />
 
                 <Pressable
                   accessibilityRole="checkbox"

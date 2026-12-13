@@ -125,6 +125,49 @@ export function SkeletonCard() {
   );
 }
 
+export function PaginationBar({
+  page,
+  pages,
+  total,
+  locale,
+  disabled = false,
+  onPageChange,
+}: {
+  page: number;
+  pages: number;
+  total: number;
+  locale: Locale;
+  disabled?: boolean;
+  onPageChange: (nextPage: number) => void;
+}) {
+  if (pages <= 1) return null;
+  const prevLabel = locale === "ar" ? "السابق" : "Previous";
+  const nextLabel = locale === "ar" ? "التالي" : "Next";
+  const pageLabel =
+    locale === "ar"
+      ? `صفحة ${page} من ${pages} (${total})`
+      : `Page ${page} of ${pages} (${total})`;
+  return (
+    <View style={styles.pager}>
+      <ActionButton
+        title={prevLabel}
+        variant="outline"
+        disabled={disabled || page <= 1}
+        onPress={() => onPageChange(Math.max(1, page - 1))}
+        style={styles.pagerBtn}
+      />
+      <Text style={styles.pagerMeta}>{pageLabel}</Text>
+      <ActionButton
+        title={nextLabel}
+        variant="outline"
+        disabled={disabled || page >= pages}
+        onPress={() => onPageChange(Math.min(pages, page + 1))}
+        style={styles.pagerBtn}
+      />
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   button: {
     minHeight: CONTROL_TARGET,
@@ -198,5 +241,23 @@ const styles = StyleSheet.create({
   skelLine: {
     backgroundColor: colors.neutralBg,
     borderRadius: 8,
+  },
+  pager: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: spacing.sm,
+    paddingVertical: spacing.sm,
+  },
+  pagerBtn: {
+    minWidth: 96,
+    paddingHorizontal: spacing.md,
+  },
+  pagerMeta: {
+    fontSize: 13,
+    fontWeight: "600",
+    color: colors.supportingText,
+    textAlign: "center",
+    flex: 1,
   },
 });

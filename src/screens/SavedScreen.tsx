@@ -11,7 +11,7 @@ import { apiFetch } from "../api";
 import { formatMoney, mobileCopy } from "../i18n";
 import { colors, radius, spacing } from "../theme";
 import type { Activity, Locale, Page } from "../types";
-import { EmptyState, SkeletonCard } from "../components/Ui";
+import { EmptyState, PaginationBar, SkeletonCard } from "../components/Ui";
 
 export function SavedScreen({
   locale,
@@ -27,6 +27,9 @@ export function SavedScreen({
   onGoToProfile: () => void;
 }) {
   const copy = mobileCopy[locale].saved;
+  const [page, setPage] = useState(1);
+  const [pages, setPages] = useState(0);
+  const [total, setTotal] = useState(0);
   const [items, setItems] = useState<Activity[]>([]);
   const [loading, setLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -39,8 +42,10 @@ export function SavedScreen({
       else setLoading(true);
       setError("");
       try {
-        const data = await apiFetch<Page<Activity>>("/saved", { token });
+        const data = await apiFetch<Page<Activity>>(`/saved?page=${page}`, { token });
         setItems(data.items);
+        setPages(data.pages);
+        setTotal(data.total);
       } catch (e) {
         setError(e instanceof Error ? e.message : "Unable to load saved items.");
       } finally {
@@ -48,7 +53,7 @@ export function SavedScreen({
         setRefreshing(false);
       }
     },
-    [token],
+    [token, page],
   );
 
   useEffect(() => {
@@ -115,6 +120,18 @@ export function SavedScreen({
             </Text>
           </Pressable>
         )}
+        ListFooterComponent={
+          !loading && !error ? (
+            <PaginationBar
+              page={page}
+              pages={pages}
+              total={total}
+              locale={locale}
+              disabled={refreshing}
+              onPageChange={setPage}
+            />
+          ) : undefined
+        }
         ListEmptyComponent={
           !loading && !error ? (
             <EmptyState title={copy.emptyTitle} note={copy.emptyNote} />
