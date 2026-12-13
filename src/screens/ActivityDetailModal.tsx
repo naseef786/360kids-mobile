@@ -198,7 +198,7 @@ export function ActivityDetailModal({
 
   return (
     <Modal visible={Boolean(activity)} animationType="slide" onRequestClose={onClose}>
-      <SafeAreaView style={styles.root}>
+      <SafeAreaView style={[styles.root, { direction: locale === "ar" ? "rtl" : "ltr" }]}>
         {activity ? (
           <ScrollView contentContainerStyle={styles.content}>
             <Pressable onPress={onClose} style={styles.backBtn}>

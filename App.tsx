@@ -95,7 +95,10 @@ export default function App() {
 
   return (
     <SafeAreaProvider>
-      <SafeAreaView style={styles.root} edges={["top", "left", "right"]}>
+      <SafeAreaView
+        style={[styles.root, { direction: locale === "ar" ? "rtl" : "ltr" }]}
+        edges={["top", "left", "right"]}
+      >
         <StatusBar style="dark" />
         <View style={styles.topBar}>
           <Text style={styles.brand}>
