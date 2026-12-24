@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>360 Kids Activity · Mobile design review</title>
+<style>
+:root{color-scheme:light;--ink:#172b3a;--muted:#4b6069;--cream:#fffcf8;--teal:#086b75;--line:#d6ddd8;font-family:"Segoe UI",system-ui,sans-serif;color:var(--ink);background:var(--cream)}
+*{box-sizing:border-box}body{margin:0}button,a{font:inherit}button{cursor:pointer}a{color:var(--teal)}a:focus-visible,button:focus-visible{outline:3px solid #008ca1;outline-offset:4px}button{color:var(--ink)}[hidden]{display:none!important}
+.shell{width:min(1060px,calc(100% - 44px));margin:auto}
+header.site{border-bottom:1px solid var(--line);background:#fffefb}.mast{display:flex;align-items:center;justify-content:space-between;min-height:72px;gap:12px}.wordmark{display:flex;gap:12px;align-items:center;font-weight:750;text-decoration:none;color:var(--ink)}.wordmark img{height:52px;width:52px;object-fit:contain}.wordmark span{border-left:1px solid var(--line);padding-left:14px;font-size:14px}
+.choice{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;color:var(--muted)}.choice a{font-weight:700}
+h1,h2,p{margin:0}h1{font-size:clamp(38px,5vw,60px);letter-spacing:-.065em;line-height:1.05}h2{font-size:24px;letter-spacing:-.045em}.intro{padding:36px 0 23px}.intro p,.desc{color:var(--muted);margin-top:9px;line-height:1.5}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-bottom:36px}.card{display:block;position:relative;border:1px solid #cfd9d5;border-radius:22px;overflow:hidden;background:white;text-decoration:none;color:var(--ink);transition:transform .2s,box-shadow .2s}.card:hover{transform:translateY(-3px);box-shadow:0 8px 22px #18353915}.card.chosen{outline:3px solid var(--teal);outline-offset:2px}
+.cover{height:clamp(200px,23vw,245px);position:relative;isolation:isolate;overflow:hidden;display:grid;place-items:center;background:var(--stage)}.cover::after{content:"";position:absolute;z-index:-1;inset:0;background:radial-gradient(ellipse at 13% 115%,#fff6 0 23%,transparent 23.4%),radial-gradient(ellipse at 94% 0%,#fff2 0 24%,transparent 24.4%)}.cover .board{max-width:100%;max-height:100%;width:100%;height:100%;object-fit:contain}.cover .phone{width:150px;max-width:58%;height:auto;align-self:start;margin:13px auto 0;border:3px solid #253b45;border-radius:19px;box-shadow:0 5px 26px #172b3a43;transform:rotate(-4deg)}.card:nth-child(4) .phone{transform:rotate(4deg)}.details{padding:15px 18px 17px}.card-title{display:flex;align-items:center;justify-content:space-between;gap:10px}.arrow{border:1px solid #b9cac6;border-radius:50%;height:29px;width:29px;display:grid;place-items:center;font-size:19px}.details p{color:var(--muted);font-size:14px;line-height:1.45;margin-top:6px}
+.pick{font-size:12px;display:inline-block;margin-top:8px;color:var(--teal);font-weight:750}.review{padding:24px 0 48px}.back{font-size:14px;font-weight:650;text-decoration:none}.review-head{display:flex;align-items:end;justify-content:space-between;gap:15px;flex-wrap:wrap;margin:16px 0 20px}.review-head h1{font-size:clamp(32px,5vw,48px)}.select,.save,.pill{padding:10px 16px;border:1px solid #bccdc7;border-radius:30px;min-height:42px;font-size:14px;font-weight:650;background:#fff;text-decoration:none;color:var(--ink)}.select{background:#f5a300;border-color:#d58c03;white-space:nowrap}.select[aria-pressed=true]{background:var(--teal);color:#fff;border-color:var(--teal)}.tools,.modes,.pager{display:flex;align-items:center;flex-wrap:wrap;gap:8px}.local-note{width:100%;color:var(--muted);font-size:13px;margin:8px 0 0}.modes{border-top:1px solid var(--line);padding:16px 0}.pill[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:white}.viewer{padding:20px;background:var(--stage);border-radius:20px;display:grid;place-items:center}.viewer iframe{width:min(100%,412px);height:min(810px,83svh);min-height:520px;border:0;border-radius:21px;background:white;box-shadow:0 12px 42px #172b3a38}.viewer video{max-width:100%;height:min(680px,75svh);background:#172b3a;border-radius:18px}.board-set{display:grid;gap:18px}.board-set figure{margin:0;padding:12px;background:white;border:1px solid var(--line);border-radius:18px}.board-set img{width:100%;height:auto;display:block;border-radius:10px}.board-set figcaption{padding:10px 4px 1px;font-weight:650}.pager{justify-content:space-between;margin-top:22px}.pager a{text-decoration:none;font-weight:650}.solo{margin:10px 0 0;display:inline-block;font-size:14px}.feedback{min-height:1.3em;color:var(--muted);font-size:13px}
+@media(max-width:640px){.shell{width:calc(100% - 28px)}.grid{grid-template-columns:1fr}.cover{height:215px}.mast{min-height:60px}.wordmark span{display:none}.intro{padding-top:26px}.viewer{padding:4px}.viewer iframe{border-radius:15px}.review-head{align-items:start}.review{padding-top:18px}.choice{justify-content:flex-end}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head>
+<body>
+<header class="site"><div class="shell mast"><a class="wordmark" href="#themes"><img src="brand-logo.png" alt="360 Kids"><span>Mobile design review</span></a><div class="choice" id="choice" aria-live="polite"></div></div></header>
+<main id="app" class="shell"></main>
+<script>
+const initial='../mobile-ui-proposal/';
+const themes=[
+ {id:'classic',name:'Cream & Aqua',stage:'#ecede4',cover:initial+'01-discover.png',desc:'Warm cream, teal filters, and photography on white activity cards.',boards:[
+ ['Explore and filters',initial+'01-discover.png'],['Activity and request',initial+'02-activity-request.png'],['Bookings and alternatives',initial+'03-bookings.png'],['Saved and Profile',initial+'04-saved-profile.png'],['Guest requests and tracking',initial+'05-guest-and-recovery.png'],['Sign-in and booking states',initial+'06-sign-in-and-status.png']]},
+ {id:'glass',name:'Teal Glass',stage:'#123d43',cover:'01-immersive-explore.png',desc:'Sculptural glass ribbons, translucent cards, and honey-amber lighting.',live:'index.html',video:'motion-preview.webm',boards:[
+ ['Explore and filters','01-immersive-explore.png'],['Activity and booking','02-activity-and-booking.png'],['Saved and Profile','03-saved-and-profile.png'],['Search and guest tracking','04-search-and-guest.png'],['Requests and receipt','05-request-and-receipt.png'],['Account and booking states','06-account-and-other-states.png']]},
+ {id:'particles',name:'Midnight Particles',stage:'#245760',cover:'particle-explore.png',desc:'A navy backdrop with drifting specks, soft circles, and layered teal waves.',live:'particle-preview.html',video:'particle-motion.webm',boards:[['Explore','particle-explore.png']]},
+ {id:'bright',name:'Bright 360',stage:'#ffe5a9',cover:'brand-explore.png',desc:'Cream, pink, and aqua with a raised amber tile that travels along the dock.',live:'bright-brand.html',video:'brand-dock.webm',boards:[['Explore and the raised tab dock','brand-explore.png']]},
+ {id:'atlas',name:'Activity Atlas',stage:'#b4dacf',cover:'atlas-explore.png',desc:'An illustrated field-guide feel with editorial photography, comparable activity cards, and an expanding teal-and-amber dock.',live:'activity-atlas.html',video:'atlas-motion.webm',boards:[['Explore','atlas-explore.png'],['Saved activities','atlas-saved.png'],['Activity detail','atlas-detail.png'],['Review a multi-child request','atlas-request.png'],['Request status','atlas-status.png'],['Family profile','atlas-profile.png']]}
+];
+const app=document.querySelector('#app'), choice=document.querySelector('#choice'), key='360kids-mobile-preferred-theme';
+let preferred='', persistent=true;
+try { preferred=localStorage.getItem(key)||''; } catch { persistent=false; }
+const themeById=id=>themes.find(theme=>theme.id===id);
+function updateChoice(){
+ const theme=themeById(preferred);
+ choice.innerHTML=theme?'Your choice <a href="#'+theme.id+'">'+theme.name+'</a>':'No theme selected';
+}
+function gallery(){
+ document.title='360 Kids Activity · Mobile design review';
+ app.innerHTML='<section class="intro"><h1>Choose a mobile theme</h1><p>Open each proposal to review the screens, then select your preferred design.</p></section><section class="grid" aria-label="Theme proposals">'+themes.map((t,i)=>'<a class="card '+(preferred===t.id?'chosen':'')+'" href="#'+t.id+'"><div class="cover" style="--stage:'+t.stage+'"><img class="'+(i<2?'board':'phone')+'" src="'+t.cover+'" alt=""></div><div class="details"><div class="card-title"><h2>'+t.name+'</h2><span class="arrow" aria-hidden="true">↗</span></div><p>'+t.desc+'</p>'+(preferred===t.id?'<span class="pick">✓ Your selection</span>':'')+'</div></a>').join('')+'</section>';
+}
+function review(t){
+ document.title=t.name+' · 360 Kids Activity';
+ const idx=themes.indexOf(t), previous=themes[idx-1], next=themes[idx+1];
+ const modes=t.live?[['live','Try the UI'],['motion','Watch motion'],['boards','View screens']]:[['boards','View screens']];
+ app.innerHTML='<section class="review"><a class="back" href="#themes">← All themes</a><div class="review-head"><div><h1>'+t.name+'</h1><p class="desc">'+t.desc+'</p></div><div class="tools"><button class="select" type="button"></button><button class="save" type="button">Download selection</button></div></div><div class="feedback" role="status"></div><div class="modes" aria-label="Preview options">'+modes.map(([id,title])=>'<button class="pill" type="button" data-mode="'+id+'">'+title+'</button>').join('')+'</div><div id="media"></div><nav class="pager" aria-label="Browse proposals">'+(previous?'<a href="#'+previous.id+'">← '+previous.name+'</a>':'<a href="#themes">All themes</a>')+(next?'<a href="#'+next.id+'">'+next.name+' →</a>':'<a href="#themes">All themes →</a>')+'</nav></section>';
+ function selectionState(){
+  const selected=preferred===t.id, button=app.querySelector('.select');
+  button.textContent=selected?'✓ Selected theme':'Select this theme';button.setAttribute('aria-pressed',String(selected));
+  app.querySelector('.save').hidden=!selected;
+  app.querySelector('.feedback').textContent=selected?(persistent?'Selected in this browser. Download your choice to share it.':'Selected for this visit. Download your choice to keep it.'):'';
+ }
+ app.querySelector('.select').onclick=()=>{preferred=t.id;try{localStorage.setItem(key,preferred);}catch{persistent=false;}selectionState();updateChoice();};
+ app.querySelector('.save').onclick=()=>{const url=URL.createObjectURL(new Blob(['360 Kids Activity — mobile design preference\n\nSelected theme: '+t.name+'\n'+t.desc+'\nReview date: '+new Date().toLocaleDateString()+'\n'],{type:'text/plain;charset=utf-8'}));const link=document.createElement('a');link.href=url;link.download='360-kids-selection-'+t.id+'.txt';link.click();setTimeout(()=>URL.revokeObjectURL(url),2000);};
+ function show(mode){
+  const media=app.querySelector('#media');
+  for(const button of app.querySelectorAll('[data-mode]'))button.setAttribute('aria-pressed',String(button.dataset.mode===mode));
+  if(mode==='boards')media.innerHTML='<div class="board-set">'+t.boards.map(([label,url],i)=>'<figure><a href="'+url+'" target="_blank" rel="noopener" aria-label="Open full-size '+label+'"><img src="'+url+'" loading="'+(i?'lazy':'eager')+'" alt="'+t.name+' — '+label+'"></a><figcaption>'+label+'</figcaption></figure>').join('')+'</div>';
+  else if(mode==='live')media.innerHTML='<div class="viewer" style="--stage:'+t.stage+'"><iframe src="'+t.live+'" title="'+t.name+' interactive mobile UI"></iframe></div><a class="solo" href="'+t.live+'" target="_blank" rel="noopener">Open full-size preview ↗</a>';
+  else media.innerHTML='<div class="viewer" style="--stage:'+t.stage+'"><video controls playsinline preload="metadata" src="'+t.video+'"></video></div>';
+ }
+ for(const button of app.querySelectorAll('[data-mode]'))button.onclick=()=>show(button.dataset.mode);
+ selectionState();show(modes[0][0]);
+}
+function route(){const t=themeById(location.hash.slice(1));updateChoice();if(t)review(t);else gallery();window.scrollTo(0,0);}
+window.addEventListener('hashchange',route);route();
+</script></body></html>

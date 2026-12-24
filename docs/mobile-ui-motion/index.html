@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>360 Kids Activity — Motion Preview</title>
+<style>
+:root {
+  color-scheme: dark;
+  font-family: "Segoe UI", system-ui, sans-serif;
+  color: #fffcf8;
+  background: #08171e;
+  --amber: #f5a300;
+  --ivory: #fffcf8;
+  --muted: #c4d5da;
+  --surface: #122a34;
+  --stroke: #aeeff34d;
+}
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100svh; display: grid; place-items: center; padding: 22px; background: radial-gradient(ellipse at 50% 0%, #153d45, #08171e 73%); }
+button, input { font: inherit; }
+button, input { color: inherit; }
+button { cursor: pointer; }
+button:focus-visible, input:focus-visible { outline: 2px solid #ffe5a7; outline-offset: 3px; }
+button:active { scale: .96; }
+button { transition: scale .16s ease, background-color .2s ease, box-shadow .2s ease; }
+[hidden] { display: none !important; }
+.preview-frame { width: min(100%, 412px); }
+.phone { width: 100%; height: min(850px, calc(100svh - 68px)); min-height: 580px; overflow: hidden; position: relative; isolation: isolate; border: 1px solid #afedf467; border-radius: 38px; background: #10252e; box-shadow: 0 22px 90px #000a, 0 0 44px #5bd7df20; }
+.scene, .shade, .motes { position: absolute; inset: 0; pointer-events: none; }
+.scene { z-index: -3; inset: -24px; background: url("glass-scene.png") center 47% / cover no-repeat; animation: drift 16s ease-in-out infinite alternate; }
+.shade { z-index: -2; background: linear-gradient(160deg, #0a1a246e 5%, transparent 38%, #091820c9 85%); }
+.motes { z-index: -1; overflow: hidden; }
+.motes i { position: absolute; width: var(--size); height: var(--size); left: var(--x); top: var(--y); border-radius: 50%; background: radial-gradient(circle at 34% 26%, #fff7d5b9, #f5a30030 38%, #07525b38 76%); box-shadow: inset 0 0 0 1px #f8edc473, 0 0 24px #ffa1005e; animation: float 9s ease-in-out infinite alternate; animation-delay: var(--delay); }
+@keyframes drift { to { transform: translate3d(12px, -12px, 0) scale(1.055); } }
+@keyframes float { to { transform: translate3d(14px,-27px,0); opacity: .45; } }
+@keyframes enter { from { opacity: 0; transform: translateY(11px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes sheet-in { from { transform: translateY(100%); } to { transform: translateY(0); } }
+.top { position: absolute; z-index: 2; top: 0; left: 0; right: 0; height: 63px; padding: 12px 19px 3px; display: flex; align-items: center; justify-content: space-between; background: linear-gradient(#0b1a25c9, transparent); }
+.logo { width: 52px; height: 47px; object-fit: contain; filter: drop-shadow(0 3px 8px #000a); }
+.panel { position: absolute; inset: 62px 0 0; padding: 8px 18px 101px; overflow: auto; scrollbar-width: thin; scrollbar-color: #9af0de45 transparent; }
+.panel.is-entering { animation: enter .27s ease-out both; }
+h1, h2, p { margin: 0; }
+h1 { font-size: 36px; letter-spacing: -.055em; line-height: 1.06; margin: 7px 0 16px; text-shadow: 0 3px 16px #051319; }
+h2 { font-size: 19px; letter-spacing: -.025em; }
+p { line-height: 1.4; }
+.sub { color: var(--muted); font-size: 13px; margin-top: 5px; }
+.glass { background: linear-gradient(155deg, #20434bea, #0b1d27d9 65%); border: 1px solid var(--stroke); box-shadow: inset 0 1px 0 #dbfffc32, 0 13px 28px #0007; backdrop-filter: blur(14px); }
+.searchbox { display: flex; margin-bottom: 11px; gap: 8px; }
+.searchbox input { min-width: 0; flex: 1; border-radius: 15px; background: #0c232ce8; border: 1px solid var(--stroke); padding: 11px 13px; font-size: 14px; }
+input::placeholder { color: #c4d5da; }
+.round, .chip { border: 1px solid var(--stroke); color: var(--ivory); background: #183841e3; }
+.round { min-width: 45px; min-height: 43px; border-radius: 14px; display: inline-grid; place-items: center; }
+.glyph { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round; }
+.chips { display: flex; flex-wrap: wrap; gap: 7px; margin: 0 0 15px; }
+.chip { min-height: 38px; padding: 6px 12px; border-radius: 40px; font-size: 13px; }
+.chip[aria-pressed=true] { background: #f5a300; color: #172b3a; border-color: #fff3c6a8; }
+.hero { width: 100%; text-align: left; display: grid; overflow: hidden; position: relative; border-radius: 23px; padding: 0; }
+.photo { overflow: hidden; isolation: isolate; position: relative; aspect-ratio: 2.12; background: #146575; }
+.photo img { pointer-events: none; position: absolute; width: 339%; max-width: none; left: -7.3%; top: -139%; }
+.photo::after { content: ""; position: absolute; inset: 0; background: linear-gradient(0deg, #091e2e75, transparent 38%); }
+.card-body { position: relative; padding: 12px 57px 15px 14px; }
+.arrow { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); display: grid; place-items: center; width: 36px; height: 36px; border-radius: 13px; background: linear-gradient(#ffe1a0, var(--amber)); color: #172b3a; box-shadow: 0 0 23px #ffb52b3d, inset 0 1px 0 #fff3d7; }
+.section-title { margin: 18px 0 9px; }
+.tile-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 8px; }
+.tile, .row { border-radius: 17px; padding: 12px; color: var(--ivory); }
+.tile { min-height: 69px; display: grid; justify-items: center; align-content: center; gap: 4px; font-size: 13px; }
+.tile .glyph { color: #a4f6ee; }
+.row { display: block; text-align: left; width: 100%; margin-bottom: 10px; }
+.status { padding: 16px; border-radius: 21px; margin-bottom: 12px; }
+.status .sub { font-size: 14px; }
+.status-label { display: inline-block; padding: 5px 10px; border-radius: 30px; background: #f5a30028; color: #ffe1a1; font-size: 13px; margin-bottom: 8px; }
+.cta { width: 100%; min-height: 46px; border: 1px solid #ffeab38f; border-radius: 15px; font-weight: 750; background: linear-gradient(170deg, #ffd275, #f5a300 88%); color: #172b3a; box-shadow: 0 7px 25px #f5a30031, inset 0 1px 0 #fff1be; }
+.dock { position: absolute; left: 12px; right: 12px; bottom: 12px; z-index: 3; border-radius: 23px; display: grid; grid-template-columns: repeat(4,1fr); padding: 5px; gap: 3px; }
+.dock button { background: transparent; color: #dcebe9; border: 1px solid transparent; border-radius: 17px; min-height: 53px; display: grid; place-content: center; justify-items: center; gap: 2px; font-size: 11px; }
+.dock button[aria-current=page] { color: #fff5d4; border-color: #ffe0a094; background: radial-gradient(ellipse at top, #ffbd5d8a, #f5a30028 72%); box-shadow: 0 0 16px #eeb1482d, inset 0 1px 1px #ffe0a17a; }
+.dock button[aria-current=page] .glyph { color: #ffc866; }
+.dialog { position: absolute; z-index: 4; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: transparent; overflow: hidden; }
+.dialog::backdrop { background: #010f17ae; }
+.sheet { position: absolute; bottom: 0; max-height: 90%; overflow: auto; width: 100%; padding: 20px 18px 28px; border-radius: 29px 29px 0 0; animation: sheet-in .33s cubic-bezier(.2,.8,.22,1) both; }
+.sheet h2 { margin-bottom: 13px; }
+.sheet header { display: flex; justify-content: space-between; align-items: start; }
+.sheet fieldset { padding: 0; border: 0; margin: 0 0 10px; }
+.sheet legend { padding: 0 0 7px; font-weight: 700; }
+.handle { width: 35px; height: 4px; border-radius: 10px; margin: 0 auto 12px; background: #e6fbfb86; }
+.preview { margin: 10px 0 0; text-align: center; color: #c4d5da; font-size: 12px; }
+@media (max-width: 480px) {
+  body { display: block; padding: 0; }
+  .phone { min-height: 0; height: 100svh; border-radius: 0; width: 100%; border: 0; }
+  .preview { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
+}
+</style>
+</head>
+<body>
+<div class="preview-frame">
+  <div class="phone">
+    <div class="scene" aria-hidden="true"></div>
+    <div class="shade" aria-hidden="true"></div>
+    <div class="motes" aria-hidden="true">
+      <i style="--x:78%;--y:22%;--size:29px;--delay:-3s"></i>
+      <i style="--x:89%;--y:61%;--size:20px;--delay:-1s"></i>
+      <i style="--x:8%;--y:74%;--size:30px;--delay:-5s"></i>
+      <i style="--x:18%;--y:19%;--size:11px;--delay:-2s"></i>
+    </div>
+    <header class="top"><img class="logo" src="brand-logo.png" alt="360 Kids"><button class="round" type="button" id="quick-profile" aria-label="Profile" data-icon="profile"></button></header>
+    <main class="panel" id="screen" aria-label="App screen"></main>
+    <nav class="dock glass" aria-label="Main navigation">
+      <button type="button" data-tab="Explore"><span data-icon="explore"></span>Explore</button>
+      <button type="button" data-tab="Saved"><span data-icon="saved"></span>Saved</button>
+      <button type="button" data-tab="Bookings"><span data-icon="bookings"></span>Bookings</button>
+      <button type="button" data-tab="Profile"><span data-icon="profile"></span>Profile</button>
+    </nav>
+  </div>
+  <p class="preview">Interactive design preview · sample activity and booking data</p>
+</div>
+<dialog class="dialog" id="filters" aria-labelledby="filter-heading">
+  <section class="sheet glass" style="max-width: 412px; left: 50%; translate: -50%;">
+    <div class="handle" aria-hidden="true"></div>
+    <header><h2 id="filter-heading">Filters</h2><form method="dialog"><button type="submit" class="round" aria-label="Close filters">×</button></form></header>
+    <fieldset><legend>Age</legend><div class="chips"><button class="chip" type="button" data-filter="age" aria-pressed="false">Ages 6–8</button><button class="chip" type="button" data-filter="age" aria-pressed="false">Ages 9–12</button></div></fieldset>
+    <fieldset><legend>Area</legend><div class="chips"><button class="chip" type="button" data-filter="area" aria-pressed="false">Al Quoz</button><button class="chip" type="button" data-filter="area" aria-pressed="false">Jumeirah</button></div></fieldset>
+    <button class="cta" id="apply-filters" type="button">Apply filters</button>
+  </section>
+</dialog>
+<script>
+const iconPaths = {
+  explore: '<circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/>',
+  saved: '<path d="M6 4h12v16l-6-4-6 4z"/>',
+  bookings: '<rect x="4" y="6" width="16" height="14" rx="3"/><path d="M8 4v4m8-4v4M4 11h16"/>',
+  profile: '<circle cx="12" cy="8" r="3"/><path d="M5 20a7 7 0 0 1 14 0"/>',
+  filters: '<path d="M4 7h16M4 12h16M4 17h16"/><circle cx="9" cy="7" r="2" fill="#172b3a"/><circle cx="15" cy="12" r="2" fill="#172b3a"/><circle cx="10" cy="17" r="2" fill="#172b3a"/>',
+  arrow: '<path d="M5 12h14m-6-6 6 6-6 6"/>',
+  art: '<path d="M18 14a7 7 0 1 0-10 4h3c2 0 2-2 1-3-1-2 2-3 3-2 1 2 3 2 3 1zM9 9h.1m3-2h.1m3 2h.1"/>',
+  sport: '<circle cx="12" cy="12" r="8"/><path d="M5 7c7 2 8 6 9 13M8 19c1-7 5-11 11-12"/>',
+  stem: '<path d="M9 4h6m-5 0v6l-5 8c-.5 1 0 2 1 2h12c1 0 1.5-1 1-2l-5-8V4M8 15h8"/>'
+};
+const icon = (key) => '<svg class="glyph" aria-hidden="true" viewBox="0 0 24 24">' + iconPaths[key] + '</svg>';
+const tabButtons = [...document.querySelectorAll('[data-tab]')];
+const screen = document.querySelector('#screen');
+const filters = document.querySelector('#filters');
+const selected = { age: '', area: '' };
+let current = 'Explore';
+let exploreScroll = 0;
+let query = '';
+let category = '';
+const activityImage = '<div class="photo"><img src="activity-imagery.png" alt=""></div>';
+const activityCard = '<button class="hero glass" type="button" data-action="activity">' + activityImage + '<span class="card-body"><strong>Kids Pottery Workshop</strong><p class="sub">Al Quoz · Ages 6–10</p><span class="arrow">' + icon('arrow') + '</span></span></button>';
+function exploreResults() {
+  const noMatch = (query && !'kids pottery workshop'.includes(query.toLowerCase())) || selected.area === 'Jumeirah' || (category && category !== 'Arts');
+  const result = noMatch
+    ? '<article class="status glass"><h2>No matching activities</h2><p class="sub">Try changing your search or filters.</p></article><h2 class="section-title">Similar activities</h2>'
+    : '';
+  const tiles = [['Arts','art'],['Sports','sport'],['STEM','stem']].map(([label,key]) => '<button class="tile glass" type="button" aria-pressed="' + (category === label) + '" data-category="' + label + '">' + icon(key) + label + '</button>').join('');
+  return result + activityCard + '<h2 class="section-title">Browse by category</h2><div class="tile-grid">' + tiles + '</div>';
+}
+function render(next, scroll = 0) {
+  if (current === 'Explore' && next !== current) exploreScroll = screen.scrollTop;
+  current = next;
+  const views = {
+    Explore: () => '<h1>Explore</h1><div class="searchbox"><input type="search" id="activity-search" placeholder="Search activities" aria-label="Search activities"><button type="button" class="round" data-action="filters" aria-label="Filters">' + icon('filters') + '</button></div><div class="chips"><button class="chip" type="button" data-action="filters">' + (selected.age || 'Age') + '</button><button class="chip" type="button" data-action="filters">' + (selected.area || 'Area') + '</button></div><div id="results">' + exploreResults() + '</div>',
+    Saved: () => '<h1>Saved</h1>' + activityCard,
+    Bookings: () => '<h1>Bookings</h1><button class="row glass" type="button" data-action="booking"><span class="status-label">Awaiting provider</span><h2>Kids Pottery Workshop</h2><p class="sub">Sat, 9 Jan · 10:00 AM</p></button>',
+    Profile: () => '<h1>Profile</h1><section class="status glass"><h2>Family account</h2></section><div class="row glass">Children</div><div class="row glass">Updates</div><div class="row glass">Account settings</div><div class="row glass">Help</div>',
+    activity: () => '<button class="round" type="button" data-action="back" aria-label="Back to activities">←</button><h1>Kids Pottery Workshop</h1><div class="hero glass">' + activityImage + '<div class="card-body"><h2>Al Quoz · Ages 6–10</h2><p class="sub">AED 95 per child</p></div></div><h2 class="section-title">Session information</h2><div class="row glass">Sat, 9 Jan · 10:00 AM</div><button class="cta" type="button" data-action="request">Request to book</button>',
+    request: () => '<button class="round" type="button" data-action="activity" aria-label="Back to activity">←</button><h1>Request to book</h1><section class="status glass"><h2>Kids Pottery Workshop</h2><p class="sub">Sat, 9 Jan · 10:00 AM</p><p class="sub">The provider checks availability after a request is sent.</p></section>',
+    booking: () => '<button class="round" type="button" data-action="Bookings" aria-label="Back to bookings">←</button><h1>Booking details</h1><article class="status glass"><span class="status-label">Awaiting provider</span><h2>No place reserved</h2><p class="sub">Wait for the provider to respond.</p></article><article class="status glass"><h2>Kids Pottery Workshop</h2><p class="sub">Sat, 9 Jan · 10:00 AM</p></article><article class="status glass"><h2>Status history</h2><p class="sub">Request sent</p></article>'
+  };
+  screen.innerHTML = views[next]();
+  screen.scrollTop = scroll;
+  screen.classList.remove('is-entering');
+  requestAnimationFrame(() => screen.classList.add('is-entering'));
+  const activeTab = ({ activity: detailOrigin, request: detailOrigin, booking: 'Bookings' })[next] || next;
+  for (const button of tabButtons) {
+    if (button.dataset.tab === activeTab) button.setAttribute('aria-current', 'page');
+    else button.removeAttribute('aria-current');
+  }
+  if (next === 'Explore') screen.querySelector('#activity-search').value = query;
+}
+let detailOrigin = 'Explore';
+for (const element of document.querySelectorAll('[data-icon]')) element.innerHTML = icon(element.dataset.icon);
+for (const button of tabButtons) button.addEventListener('click', () => render(button.dataset.tab, button.dataset.tab === 'Explore' ? exploreScroll : 0));
+document.querySelector('#quick-profile').addEventListener('click', () => render('Profile'));
+screen.addEventListener('click', (event) => {
+  const categoryButton = event.target.closest('[data-category]');
+  if (categoryButton) {
+    category = category === categoryButton.dataset.category ? '' : categoryButton.dataset.category;
+    screen.querySelector('#results').innerHTML = exploreResults();
+    screen.querySelector('[data-category="' + categoryButton.dataset.category + '"]').focus();
+    return;
+  }
+  const action = event.target.closest('[data-action]')?.dataset.action;
+  if (action === 'filters') { filters.showModal(); return; }
+  if (action === 'back') { render(detailOrigin, detailOrigin === 'Explore' ? exploreScroll : 0); return; }
+  if (action === 'activity' && (current === 'Explore' || current === 'Saved')) detailOrigin = current;
+  if (action) render(action);
+});
+screen.addEventListener('input', (event) => {
+  if (event.target.id !== 'activity-search') return;
+  query = event.target.value;
+  screen.querySelector('#results').innerHTML = exploreResults();
+});
+filters.addEventListener('click', (event) => {
+  if (event.target === filters) { filters.close(); return; }
+  const chip = event.target.closest('[data-filter]');
+  if (!chip) return;
+  const wasSelected = chip.getAttribute('aria-pressed') === 'true';
+  for (const option of filters.querySelectorAll('[data-filter="' + chip.dataset.filter + '"]')) option.setAttribute('aria-pressed', 'false');
+  chip.setAttribute('aria-pressed', String(!wasSelected));
+});
+filters.addEventListener('close', () => {
+  for (const chip of filters.querySelectorAll('[data-filter]')) {
+    chip.setAttribute('aria-pressed', String(selected[chip.dataset.filter] === chip.textContent));
+  }
+});
+document.querySelector('#apply-filters').addEventListener('click', () => {
+  for (const key of Object.keys(selected)) {
+    const chip = filters.querySelector('[data-filter="' + key + '"][aria-pressed=true]');
+    selected[key] = chip?.textContent || '';
+  }
+  filters.close();
+  render('Explore');
+});
+render('Explore');
+</script>
+</body>
+</html>
