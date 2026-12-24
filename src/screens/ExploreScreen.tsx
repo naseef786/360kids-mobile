@@ -20,6 +20,10 @@ import {
 } from "../theme";
 import type { Activity, Locale, Page } from "../types";
 import { ActionButton, EmptyState, PaginationBar, SkeletonCard } from "../components/Ui";
+import {
+  RecommendedAlternatives,
+  type RecommendationResponse,
+} from "../components/RecommendedAlternatives";
 
 export function ExploreScreen({
   locale,
@@ -44,6 +48,7 @@ export function ExploreScreen({
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
+  const [recommendations, setRecommendations] = useState<RecommendationResponse | null>(null);
 
   useEffect(() => {
     setPage(1);
@@ -69,6 +74,25 @@ export function ExploreScreen({
         setItems(data.items);
         setPages(data.pages);
         setTotal(data.total);
+        if (
+          data.items.length === 0 &&
+          (q.trim() || area.trim() || age.trim() || category)
+        ) {
+          const recParams = new URLSearchParams({ limit: "6" });
+          if (category) recParams.set("category", category);
+          if (area.trim()) recParams.set("area", area.trim());
+          if (age.trim()) {
+            recParams.set("ageMin", age.trim());
+            recParams.set("ageMax", age.trim());
+          }
+          const recs = await apiFetch<RecommendationResponse>(
+            `/recommendations?${recParams.toString()}`,
+            { token },
+          ).catch(() => null);
+          setRecommendations(recs);
+        } else {
+          setRecommendations(null);
+        }
       } catch (e) {
         setError(e instanceof Error ? e.message : copy.errorLoad);
       } finally {
@@ -244,10 +268,14 @@ export function ExploreScreen({
               <Text style={styles.ageText}>
                 {copy.ages} {item.min_age}–{item.max_age} {copy.years}
               </Text>
-              <Text style={styles.priceText}>
-                {formatMoney(item.price_fils, locale)}
-              </Text>
+              <View style={styles.priceGroup}>
+                <Text style={styles.priceText}>
+                  {formatMoney(item.price_fils, locale)}
+                </Text>
+                <Text style={styles.priceUnit}>{copy.perChild}</Text>
+              </View>
             </View>
+            <Text style={styles.requestMode}>{copy.requestMode}</Text>
           </Pressable>
         )}
         ListFooterComponent={
@@ -264,12 +292,26 @@ export function ExploreScreen({
         }
         ListEmptyComponent={
           !loading && !error ? (
-            <EmptyState
-              title={hasFilters ? copy.emptyFiltered : copy.emptyTitle}
-              note={hasFilters ? copy.emptyFilteredNote : copy.emptyNote}
-              actionTitle={hasFilters ? copy.clearFilters : undefined}
-              onAction={hasFilters ? clearFilters : undefined}
-            />
+            <View>
+              <EmptyState
+                title={hasFilters ? copy.emptyFiltered : copy.emptyTitle}
+                note={hasFilters ? copy.emptyFilteredNote : copy.emptyNote}
+                actionTitle={hasFilters ? copy.clearFilters : undefined}
+                onAction={hasFilters ? clearFilters : undefined}
+              />
+              {recommendations ? (
+                <RecommendedAlternatives
+                  items={recommendations.items}
+                  locale={locale}
+                  multiAgeMismatch={recommendations.multi_age_mismatch}
+                  onOpenActivity={(activityId) => {
+                    void apiFetch<Activity>(`/activities/${activityId}`, { token })
+                      .then(onSelectActivity)
+                      .catch(() => undefined);
+                  }}
+                />
+              ) : null}
+            </View>
           ) : undefined
         }
       />
@@ -366,5 +408,8 @@ const styles = StyleSheet.create({
     borderTopColor: colors.border,
   },
   ageText: { fontSize: 13, color: colors.supportingText, fontWeight: "600" },
+  priceGroup: { alignItems: "flex-end" },
   priceText: { fontSize: 16, fontWeight: "800", color: colors.text },
+  priceUnit: { fontSize: 11, fontWeight: "600", color: colors.supportingText },
+  requestMode: { fontSize: 12, color: colors.secondary, fontWeight: "600" },
 });

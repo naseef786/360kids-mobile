@@ -7,30 +7,31 @@ export type NativeBookingIntent = {
   expiresAt: number;
 };
 
-const STORAGE_KEY = "booking-intent:v1";
+const WEB_STORAGE_KEY = "booking-intent:v1";
+const SECURE_STORE_KEY = "booking-intent.v1";
 const SEVEN_DAYS = 7 * 24 * 60 * 60 * 1000;
 
 async function getValue(): Promise<string | null> {
   if (Platform.OS === "web") {
-    return typeof localStorage === "undefined" ? null : localStorage.getItem(STORAGE_KEY);
+    return typeof localStorage === "undefined" ? null : localStorage.getItem(WEB_STORAGE_KEY);
   }
-  return SecureStore.getItemAsync(STORAGE_KEY);
+  return SecureStore.getItemAsync(SECURE_STORE_KEY);
 }
 
 async function setValue(value: string): Promise<void> {
   if (Platform.OS === "web") {
-    if (typeof localStorage !== "undefined") localStorage.setItem(STORAGE_KEY, value);
+    if (typeof localStorage !== "undefined") localStorage.setItem(WEB_STORAGE_KEY, value);
     return;
   }
-  await SecureStore.setItemAsync(STORAGE_KEY, value);
+  await SecureStore.setItemAsync(SECURE_STORE_KEY, value);
 }
 
 export async function clearBookingIntent(): Promise<void> {
   if (Platform.OS === "web") {
-    if (typeof localStorage !== "undefined") localStorage.removeItem(STORAGE_KEY);
+    if (typeof localStorage !== "undefined") localStorage.removeItem(WEB_STORAGE_KEY);
     return;
   }
-  await SecureStore.deleteItemAsync(STORAGE_KEY);
+  await SecureStore.deleteItemAsync(SECURE_STORE_KEY);
 }
 
 export async function readBookingIntent(now = Date.now()): Promise<NativeBookingIntent | null> {

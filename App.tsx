@@ -1,7 +1,9 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Image, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
+import PagerView from "react-native-pager-view";
 import { apiFetch, supabase } from "./src/api";
 import { mobileCopy } from "./src/i18n";
 import { CONTROL_TARGET, colors, radius, spacing } from "./src/theme";
@@ -14,29 +16,69 @@ import { ActivityDetailModal } from "./src/screens/ActivityDetailModal";
 import { readBookingIntent } from "./src/booking-intent";
 
 type Tab = "explore" | "saved" | "bookings" | "profile";
+const tabs: Tab[] = ["explore", "saved", "bookings", "profile"];
+
+if (Platform.OS !== "web") {
+  void SplashScreen.preventAutoHideAsync();
+  SplashScreen.setOptions({ fade: true, duration: 220 });
+}
 
 export default function App() {
+  const [bootReady, setBootReady] = useState(false);
   const [tab, setTab] = useState<Tab>("explore");
+  const pager = useRef<PagerView>(null);
+  const [readyTabs, setReadyTabs] = useState<Set<Tab>>(
+    () => new Set(["explore", "saved"]),
+  );
   const [locale, setLocale] = useState<Locale>("en");
   const [token, setToken] = useState<string | null>(null);
   const [actor, setActor] = useState<Identity | null>(null);
+  const [guestBookingId, setGuestBookingId] = useState<string>();
   const [selectedActivity, setSelectedActivity] = useState<Activity | null>(
     null,
   );
+
+  function preparePage(index: number) {
+    setReadyTabs((current) => {
+      const next = new Set(current);
+      for (const nearby of [index - 1, index, index + 1]) {
+        if (tabs[nearby]) next.add(tabs[nearby]);
+      }
+      return next.size === current.size ? current : next;
+    });
+  }
+
+  function navigateTo(nextTab: Tab) {
+    const index = tabs.indexOf(nextTab);
+    preparePage(index);
+    setTab(nextTab);
+    pager.current?.setPage(index);
+  }
 
   const syncSession = useCallback(async () => {
     if (!supabase) {
       setToken(null);
       setActor(null);
+      setBootReady(true);
       return;
     }
-    const {
-      data: { session },
-    } = await supabase.auth.getSession();
-    const accessToken = session?.access_token ?? null;
+    let accessToken: string | null;
+    try {
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+      accessToken = session?.access_token ?? null;
+    } catch {
+      setToken(null);
+      setActor(null);
+      setBootReady(true);
+      return;
+    }
     setToken(accessToken);
+    setBootReady(true);
     if (!accessToken) {
       setActor(null);
+      setSelectedActivity(null);
       return;
     }
     try {
@@ -79,7 +121,7 @@ export default function App() {
 
   async function handleToggleSave(activity: Activity): Promise<boolean> {
     if (!token) {
-      setTab("profile");
+      navigateTo("profile");
       return Boolean(activity.is_saved);
     }
     const nextSaved = !activity.is_saved;
@@ -93,11 +135,26 @@ export default function App() {
 
   const copy = mobileCopy[locale];
 
+  if (!bootReady) {
+    return (
+      <SafeAreaProvider>
+        <View style={styles.boot}>
+          <StatusBar style="dark" />
+          <Image source={require("./assets/brand-logo.png")} style={styles.bootLogo} />
+          <Text style={styles.bootName}>360 Kids Activity</Text>
+        </View>
+      </SafeAreaProvider>
+    );
+  }
+
   return (
     <SafeAreaProvider>
       <SafeAreaView
         style={[styles.root, { direction: locale === "ar" ? "rtl" : "ltr" }]}
         edges={["top", "left", "right"]}
+        onLayout={() => {
+          if (Platform.OS !== "web") void SplashScreen.hideAsync();
+        }}
       >
         <StatusBar style="dark" />
         <View style={styles.topBar}>
@@ -115,40 +172,60 @@ export default function App() {
           </Pressable>
         </View>
 
-        <View style={styles.content}>
-          {tab === "explore" && (
-            <ExploreScreen
-              locale={locale}
-              token={token}
-              onSelectActivity={setSelectedActivity}
-              onToggleSave={handleToggleSave}
-            />
-          )}
-          {tab === "saved" && (
-            <SavedScreen
-              locale={locale}
-              token={token}
-              onSelectActivity={setSelectedActivity}
-              onToggleSave={handleToggleSave}
-              onGoToProfile={() => setTab("profile")}
-            />
-          )}
-          {tab === "bookings" && (
-            <BookingsScreen
-              locale={locale}
-              token={token}
-              onGoToProfile={() => setTab("profile")}
-            />
-          )}
-          {tab === "profile" && (
-            <ProfileScreen
-              locale={locale}
-              token={token}
-              actor={actor}
-              onAuthChanged={syncSession}
-            />
-          )}
-        </View>
+        <PagerView
+          ref={pager}
+          style={styles.content}
+          initialPage={0}
+          layoutDirection={locale === "ar" ? "rtl" : "ltr"}
+          onPageSelected={(event) => {
+            const index = event.nativeEvent.position;
+            preparePage(index);
+            setTab(tabs[index]);
+          }}
+        >
+          <View key="explore" collapsable={false} style={styles.page}>
+            {readyTabs.has("explore") && (
+              <ExploreScreen
+                locale={locale}
+                token={token}
+                onSelectActivity={setSelectedActivity}
+                onToggleSave={handleToggleSave}
+              />
+            )}
+          </View>
+          <View key="saved" collapsable={false} style={styles.page}>
+            {readyTabs.has("saved") && (
+              <SavedScreen
+                locale={locale}
+                token={token}
+                onSelectActivity={setSelectedActivity}
+                onToggleSave={handleToggleSave}
+                onGoToProfile={() => navigateTo("profile")}
+              />
+            )}
+          </View>
+          <View key="bookings" collapsable={false} style={styles.page}>
+            {readyTabs.has("bookings") && (
+              <BookingsScreen
+                locale={locale}
+                token={token}
+                guestBookingId={guestBookingId}
+                onSelectActivity={setSelectedActivity}
+                onGoToProfile={() => navigateTo("profile")}
+              />
+            )}
+          </View>
+          <View key="profile" collapsable={false} style={styles.page}>
+            {readyTabs.has("profile") && (
+              <ProfileScreen
+                locale={locale}
+                token={token}
+                actor={actor}
+                onAuthChanged={syncSession}
+              />
+            )}
+          </View>
+        </PagerView>
 
         <SafeAreaView edges={["bottom"]} style={styles.tabBarSafe}>
           <View style={styles.tabBar}>
@@ -166,7 +243,7 @@ export default function App() {
                   key={key}
                   accessibilityRole="tab"
                   accessibilityState={{ selected: active }}
-                  onPress={() => setTab(key)}
+                  onPress={() => navigateTo(key)}
                   style={[styles.tabItem, active && styles.tabItemActive]}
                 >
                   <Text style={styles.tabIcon}>{icon}</Text>
@@ -187,10 +264,15 @@ export default function App() {
           token={token}
           actor={actor}
           onClose={() => setSelectedActivity(null)}
-          onGoToProfile={() => setTab("profile")}
+          onGoToProfile={() => navigateTo("profile")}
+          onGuestTrack={(id) => {
+            setGuestBookingId(id);
+            setSelectedActivity(null);
+            navigateTo("bookings");
+          }}
           onBooked={() => {
             setSelectedActivity(null);
-            setTab("bookings");
+            navigateTo("bookings");
           }}
         />
       </SafeAreaView>
@@ -200,6 +282,15 @@ export default function App() {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.background },
+  boot: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: spacing.md,
+    backgroundColor: colors.background,
+  },
+  bootLogo: { width: 140, height: 140, resizeMode: "contain" },
+  bootName: { fontSize: 21, fontWeight: "800", color: colors.text },
   topBar: {
     minHeight: 56,
     paddingHorizontal: spacing.lg,
@@ -223,6 +314,7 @@ const styles = StyleSheet.create({
   },
   langText: { fontSize: 13, fontWeight: "700", color: colors.secondary },
   content: { flex: 1 },
+  page: { width: "100%", height: "100%" },
   tabBarSafe: {
     backgroundColor: colors.surface,
     borderTopWidth: 1,

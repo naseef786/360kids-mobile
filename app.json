@@ -4,7 +4,7 @@
     "slug": "360kids-mobile",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/icon.png",
+    "icon": "./assets/brand-logo.png",
     "userInterfaceStyle": "light",
     "backgroundColor": "#FFFCF8",
     "ios": {
@@ -12,10 +12,8 @@
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
-        "foregroundImage": "./assets/android-icon-foreground.png",
-        "backgroundImage": "./assets/android-icon-background.png",
-        "monochromeImage": "./assets/android-icon-monochrome.png"
+        "backgroundColor": "#FFFCF8",
+        "foregroundImage": "./assets/brand-logo.png"
       },
       "predictiveBackGestureEnabled": false
     },
@@ -23,7 +21,16 @@
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
-      "expo-secure-store"
+      "expo-secure-store",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#FFFCF8",
+          "image": "./assets/brand-logo.png",
+          "imageWidth": 140,
+          "resizeMode": "contain"
+        }
+      ]
     ]
   }
 }

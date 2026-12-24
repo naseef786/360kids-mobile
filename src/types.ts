@@ -76,9 +76,12 @@ export type Booking = {
     reason?: string;
     expiresAt: string;
     sessionId?: string;
+    startsAt?: string;
     childIds?: string[];
     allocations?: Record<string, number>;
   } | null;
+  payments?: { status: string; reference: string }[] | null;
+  refunds?: { status: string; amount_fils: number }[] | null;
 };
 
 export type NotificationItem = {

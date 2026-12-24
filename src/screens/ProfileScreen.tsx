@@ -1,14 +1,17 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
+  Pressable,
   ScrollView,
   StyleSheet,
+  Switch,
   Text,
   TextInput,
   View,
 } from "react-native";
 import { apiFetch, supabase } from "../api";
+import { clearBookingIntent } from "../booking-intent";
 import { formatDubaiDate, mobileCopy } from "../i18n";
-import { CONTROL_TARGET, colors, radius, spacing } from "../theme";
+import { CONTROL_TARGET, STANDARD_CATEGORIES, colors, radius, spacing } from "../theme";
 import type { Child, Identity, Locale, NotificationItem, Page } from "../types";
 import { ActionButton } from "../components/Ui";
 
@@ -40,6 +43,13 @@ export function ProfileScreen({
   const [childErr, setChildErr] = useState("");
 
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
+  const [prefArea, setPrefArea] = useState("");
+  const [prefCategories, setPrefCategories] = useState<string[]>([]);
+  const [emailOptIn, setEmailOptIn] = useState(false);
+  const [pushOptIn, setPushOptIn] = useState(false);
+  const [prefMsg, setPrefMsg] = useState("");
+  const [prefErr, setPrefErr] = useState("");
+  const [prefBusy, setPrefBusy] = useState(false);
   const [accountLoading, setAccountLoading] = useState(false);
   const [accountError, setAccountError] = useState("");
   const accountRequest = useRef(0);
@@ -55,13 +65,25 @@ export function ProfileScreen({
     }
     setAccountLoading(true);
     try {
-      const [kids, notifs] = await Promise.all([
+      const [kids, notifs, prefs] = await Promise.all([
         apiFetch<Page<Child>>("/children", { token }),
         apiFetch<Page<NotificationItem>>("/notifications", { token }),
+        apiFetch<{
+          preferred_area: string | null;
+          preferred_categories: string[];
+          email_recommendations_opt_in: boolean;
+          push_recommendations_opt_in: boolean;
+        }>("/preferences", { token }).catch(() => null),
       ]);
       if (requestId !== accountRequest.current) return;
       setChildren(kids.items);
       setNotifications(notifs.items);
+      if (prefs) {
+        setPrefArea(prefs.preferred_area ?? "");
+        setPrefCategories(prefs.preferred_categories ?? []);
+        setEmailOptIn(Boolean(prefs.email_recommendations_opt_in));
+        setPushOptIn(Boolean(prefs.push_recommendations_opt_in));
+      }
     } catch (e) {
       if (requestId !== accountRequest.current) return;
       setAccountError(e instanceof Error ? e.message : "Unable to load account data.");
@@ -72,7 +94,31 @@ export function ProfileScreen({
 
   useEffect(() => {
     void loadAccountData();
-    return () => {
+    async function savePreferences() {
+    if (!token || prefBusy) return;
+    setPrefBusy(true);
+    setPrefMsg("");
+    setPrefErr("");
+    try {
+      await apiFetch("/preferences", {
+        method: "PUT",
+        token,
+        body: {
+          preferredArea: prefArea.trim() || null,
+          preferredCategories: prefCategories,
+          emailRecommendationsOptIn: emailOptIn,
+          pushRecommendationsOptIn: pushOptIn,
+        },
+      });
+      setPrefMsg(locale === "ar" ? "تم حفظ التفضيلات." : "Preferences saved.");
+    } catch (e) {
+      setPrefErr(e instanceof Error ? e.message : "Unable to save preferences.");
+    } finally {
+      setPrefBusy(false);
+    }
+  }
+
+  return () => {
       accountRequest.current += 1;
     };
   }, [loadAccountData]);
@@ -162,7 +208,7 @@ export function ProfileScreen({
   }
 
   if (!token || !actor) {
-    return (
+  return (
       <ScrollView
         style={styles.container}
         contentContainerStyle={styles.content}
@@ -211,6 +257,30 @@ export function ProfileScreen({
     );
   }
 
+  async function savePreferences() {
+    if (!token || prefBusy) return;
+    setPrefBusy(true);
+    setPrefMsg("");
+    setPrefErr("");
+    try {
+      await apiFetch("/preferences", {
+        method: "PUT",
+        token,
+        body: {
+          preferredArea: prefArea.trim() || null,
+          preferredCategories: prefCategories,
+          emailRecommendationsOptIn: emailOptIn,
+          pushRecommendationsOptIn: pushOptIn,
+        },
+      });
+      setPrefMsg(locale === "ar" ? "تم حفظ التفضيلات." : "Preferences saved.");
+    } catch (e) {
+      setPrefErr(e instanceof Error ? e.message : "Unable to save preferences.");
+    } finally {
+      setPrefBusy(false);
+    }
+  }
+
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
       <Text style={styles.heading}>{copy.title}</Text>
@@ -221,6 +291,7 @@ export function ProfileScreen({
           variant="outline"
           onPress={async () => {
             await supabase?.auth.signOut();
+            await clearBookingIntent();
             await onAuthChanged();
           }}
         />
@@ -309,6 +380,58 @@ export function ProfileScreen({
         />
       </View>
 
+      <View style={styles.card}>
+        <Text style={styles.subHeading}>
+          {locale === "ar" ? "تفضيلات الاقتراحات (اختياري)" : "Activity preferences (optional)"}
+        </Text>
+        <TextInput
+          value={prefArea}
+          onChangeText={setPrefArea}
+          placeholder={locale === "ar" ? "المنطقة المفضلة" : "Preferred neighbourhood"}
+          placeholderTextColor={colors.supportingText}
+          style={styles.input}
+        />
+        <View style={styles.prefChips}>
+          {STANDARD_CATEGORIES.map((cat) => {
+            const active = prefCategories.includes(cat);
+            return (
+              <Pressable
+                key={cat}
+                onPress={() =>
+                  setPrefCategories((prev) =>
+                    prev.includes(cat) ? prev.filter((c) => c !== cat) : [...prev, cat],
+                  )
+                }
+                style={[styles.prefChip, active && styles.prefChipActive]}
+              >
+                <Text style={[styles.prefChipText, active && styles.prefChipTextActive]}>
+                  {cat}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+        <View style={styles.switchRow}>
+          <Text style={styles.meta}>
+            {locale === "ar" ? "اقتراحات عبر البريد الإلكتروني" : "Suggestion emails (when enabled)"}
+          </Text>
+          <Switch value={emailOptIn} onValueChange={setEmailOptIn} />
+        </View>
+        <View style={styles.switchRow}>
+          <Text style={styles.meta}>
+            {locale === "ar" ? "إشعارات اقتراحات على الهاتف" : "Suggestion push alerts (when enabled)"}
+          </Text>
+          <Switch value={pushOptIn} onValueChange={setPushOptIn} />
+        </View>
+        {prefErr ? <Text style={styles.error}>{prefErr}</Text> : null}
+        {prefMsg ? <Text style={styles.success}>{prefMsg}</Text> : null}
+        <ActionButton
+          title={locale === "ar" ? "حفظ التفضيلات" : "Save preferences"}
+          loading={prefBusy}
+          onPress={() => void savePreferences()}
+        />
+      </View>
+
       <View style={styles.notifHeader}>
         <Text style={styles.subHeading}>{copy.notifications}</Text>
         {notifications.some((n) => !n.read_at) ? (
@@ -387,5 +510,36 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
+  },
+  prefChips: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+  },
+  prefChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.background,
+  },
+  prefChipActive: {
+    borderColor: colors.primary,
+    backgroundColor: colors.primary,
+  },
+  prefChipText: {
+    fontSize: 13,
+    color: colors.text,
+  },
+  prefChipTextActive: {
+    color: "#FFFFFF",
+    fontWeight: "600",
+  },
+  switchRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    gap: 12,
   },
 });

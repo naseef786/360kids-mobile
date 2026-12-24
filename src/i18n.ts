@@ -106,6 +106,60 @@ export function bookingDeadline(b: Booking): string | null {
   return null;
 }
 
+export function paymentStatusLabel(status: string, locale: Locale = "en"): string {
+  const key = status.toLowerCase();
+  const map =
+    locale === "ar"
+      ? {
+          submitted: "تم تقديم الإثبات، بانتظار التحقق",
+          pending: "بانتظار الدفع",
+          verified: "تم التحقق",
+          failed: "فشل",
+          rejected: "مرفوض",
+          mismatch: "مبلغ أو مرجع غير مطابق",
+          refunded: "مسترد",
+          partially_refunded: "مسترد جزئياً",
+        }
+      : {
+          submitted: "Proof submitted · awaiting verification",
+          pending: "Pending",
+          verified: "Verified",
+          failed: "Failed",
+          rejected: "Rejected",
+          mismatch: "Needs review (mismatch)",
+          refunded: "Refunded",
+          partially_refunded: "Partially refunded",
+        };
+  return map[key as keyof typeof map] ?? status.replaceAll("_", " ");
+}
+
+export function refundStatusLabel(status: string, locale: Locale = "en"): string {
+  const key = status.toLowerCase();
+  const map =
+    locale === "ar"
+      ? {
+          pending: "قيد المعالجة",
+          requested: "تم طلب الاسترداد",
+          approved: "تمت الموافقة",
+          processing: "جارٍ الاسترداد",
+          completed: "مكتمل",
+          failed: "فشل",
+          rejected: "مرفوض",
+          cancelled: "ملغى",
+        }
+      : {
+          pending: "Pending",
+          requested: "Requested",
+          approved: "Approved",
+          processing: "Processing",
+          completed: "Completed",
+          failed: "Failed",
+          rejected: "Rejected",
+          cancelled: "Cancelled",
+        };
+  return map[key as keyof typeof map] ?? status.replaceAll("_", " ");
+}
+
 export const mobileCopy = {
   en: {
     tabs: {
@@ -124,6 +178,7 @@ export const mobileCopy = {
       ages: "Ages",
       years: "yrs",
       perChild: "Per child",
+      requestMode: "Request to book · Provider checks availability",
       clearFilters: "Clear filters",
       emptyTitle: "New adventures are on the way",
       emptyFiltered: "No matching activities",
@@ -142,7 +197,6 @@ export const mobileCopy = {
       addChildFirst: "Add a child in Profile before requesting a place.",
       acceptPolicy: "I accept this activity's cancellation policy.",
       sendRequest: "Send booking request",
-      signInToRequest: "Sign in to request a place",
       verifyEmailFirst: "Confirm your email address before requesting a place.",
       estimatedTotal: "Estimated total",
       noReservation:
@@ -165,8 +219,18 @@ export const mobileCopy = {
       placeStatus: "Do I have a place?",
       requiredAction: "What do I need to do?",
       deadline: "By when?",
+      reviewDeadline: "Payment review ends",
       noDeadline: "No deadline",
       dubaiTime: "Dubai time",
+      originalRequest: "You requested",
+      proposedOffer: "Provider proposes",
+      offerExpires: "Offer expires",
+      acceptedOffer: "Accepted offer",
+      acceptedOfferNote:
+        "The accepted session, children and total apply. The offer response deadline no longer applies.",
+      payment: "Payment",
+      refund: "Refund",
+      steps: ["Requested", "Provider review", "Payment", "Confirmed"],
       acceptOffer: "Accept offer",
       declineOffer: "Decline offer",
       cancelRequest: "Cancel request",
@@ -213,6 +277,7 @@ export const mobileCopy = {
       ages: "الأعمار",
       years: "سنة",
       perChild: "لكل طفل",
+      requestMode: "طلب حجز · يتحقق المزود من التوفر",
       clearFilters: "مسح التصفية",
       emptyTitle: "مغامرات جديدة قريباً",
       emptyFiltered: "لا توجد أنشطة مطابقة",
@@ -231,7 +296,6 @@ export const mobileCopy = {
       addChildFirst: "أضف طفلاً في الملف الشخصي قبل طلب مكان.",
       acceptPolicy: "أوافق على سياسة إلغاء هذا النشاط.",
       sendRequest: "إرسال طلب الحجز",
-      signInToRequest: "سجّل الدخول لطلب مكان",
       verifyEmailFirst: "أكّد بريدك الإلكتروني قبل إرسال طلب الحجز.",
       estimatedTotal: "الإجمالي التقديري",
       noReservation: "إرسال الطلب لا يحجز أو يؤكد مكاناً.",
@@ -253,8 +317,18 @@ export const mobileCopy = {
       placeStatus: "هل لدي مكان؟",
       requiredAction: "ما الإجراء المطلوب؟",
       deadline: "قبل متى؟",
+      reviewDeadline: "تنتهي مراجعة الدفع",
       noDeadline: "لا يوجد موعد نهائي",
       dubaiTime: "توقيت دبي",
+      originalRequest: "الطلب الأصلي",
+      proposedOffer: "العرض المقترح",
+      offerExpires: "ينتهي العرض",
+      acceptedOffer: "تفاصيل العرض المقبول",
+      acceptedOfferNote:
+        "الموعد والأطفال والإجمالي المقبول سارية. لم تعد مهلة الرد على العرض سارية.",
+      payment: "الدفع",
+      refund: "الاسترداد",
+      steps: ["تم الطلب", "مراجعة المزوّد", "الدفع", "مؤكد"],
       acceptOffer: "قبول العرض",
       declineOffer: "رفض العرض",
       cancelRequest: "إلغاء الطلب",

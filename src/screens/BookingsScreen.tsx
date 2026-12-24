@@ -18,9 +18,12 @@ import {
   formatDubaiDate,
   formatMoney,
   mobileCopy,
+  paymentStatusLabel,
+  refundStatusLabel,
 } from "../i18n";
 import { CONTROL_TARGET, colors, radius, spacing } from "../theme";
-import type { Booking, Locale, Page } from "../types";
+import type { Activity, Booking, Locale, Page } from "../types";
+import { GuestBookingTracker } from "./GuestBooking";
 import {
   ActionButton,
   EmptyState,
@@ -28,15 +31,23 @@ import {
   SkeletonCard,
   StatusBadge,
 } from "../components/Ui";
+import {
+  RecommendedAlternatives,
+  type RecommendationResponse,
+} from "../components/RecommendedAlternatives";
 
 export function BookingsScreen({
   locale,
   token,
   onGoToProfile,
+  onSelectActivity,
+  guestBookingId,
 }: {
   locale: Locale;
   token: string | null;
   onGoToProfile: () => void;
+  onSelectActivity?: (activity: Activity) => void;
+  guestBookingId?: string;
 }) {
   const copy = mobileCopy[locale].bookings;
   const [page, setPage] = useState(1);
@@ -51,7 +62,30 @@ export function BookingsScreen({
   const [reason, setReason] = useState("");
   const [acting, setActing] = useState(false);
   const [actionError, setActionError] = useState("");
+  const [showGuestTracker, setShowGuestTracker] = useState(false);
+  const [alternatives, setAlternatives] = useState<RecommendationResponse | null>(null);
   const retryKey = useRef<{ fingerprint: string; key: string } | null>(null);
+
+  useEffect(() => {
+    if (!token || !selected || !["DECLINED", "EXPIRED"].includes(selected.state)) {
+      setAlternatives(null);
+      return;
+    }
+    let active = true;
+    void apiFetch<RecommendationResponse>(
+      `/bookings/${selected.id}/alternatives?limit=4`,
+      { token },
+    )
+      .then((res) => {
+        if (active) setAlternatives(res);
+      })
+      .catch(() => {
+        if (active) setAlternatives(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [token, selected]);
 
   const load = useCallback(
     async (isRefresh = false) => {
@@ -131,14 +165,15 @@ export function BookingsScreen({
 
   if (!token) {
     return (
-      <View style={styles.padded}>
+      <ScrollView contentContainerStyle={[styles.padded, styles.listContent]} keyboardShouldPersistTaps="handled">
+        <GuestBookingTracker key={guestBookingId} locale={locale} receiptId={guestBookingId} />
         <EmptyState
-          title={copy.signInTitle}
-          note={copy.signInNote}
+          title={locale === "ar" ? "حجوزات حسابك" : "Account bookings"}
+          note={locale === "ar" ? "سجّل الدخول لعرض الطلبات المرسلة من حسابك." : "Sign in to view requests submitted through your account."}
           actionTitle={mobileCopy[locale].profile.signIn}
           onAction={onGoToProfile}
         />
-      </View>
+      </ScrollView>
     );
   }
 
@@ -148,6 +183,7 @@ export function BookingsScreen({
         data={loading ? [] : items}
         keyExtractor={(item) => item.id}
         contentContainerStyle={styles.listContent}
+        keyboardShouldPersistTaps="handled"
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
@@ -158,6 +194,10 @@ export function BookingsScreen({
         ListHeaderComponent={
           <View style={{ gap: spacing.md }}>
             <Text style={styles.heading}>{copy.title}</Text>
+            <ActionButton title={showGuestTracker ? (locale === "ar" ? "إخفاء التتبع" : "Hide guest tracker")
+              : (locale === "ar" ? "تتبّع حجز ضيف" : "Track a guest booking")} variant="outline"
+              onPress={() => setShowGuestTracker(!showGuestTracker)} />
+            {showGuestTracker && <GuestBookingTracker key={guestBookingId} locale={locale} receiptId={guestBookingId} />}
             {error ? <Text style={styles.error}>{error}</Text> : null}
             {loading ? <SkeletonCard /> : null}
           </View>
@@ -186,9 +226,17 @@ export function BookingsScreen({
                 <Text style={styles.summaryLabel}>{status.place}</Text>
                 <Text style={styles.summaryAction}>{status.action}</Text>
               </View>
-              <Text style={styles.price}>
-                {formatMoney(item.amount_fils, locale)}
-              </Text>
+              <View style={styles.priceRow}>
+                <Text style={styles.price}>
+                  {formatMoney(item.amount_fils, locale)}
+                </Text>
+                {bookingDeadline(item) ? (
+                  <Text style={styles.deadlineMeta}>
+                    {item.state === "PAYMENT_CHECKING" ? copy.reviewDeadline : copy.deadline}:{" "}
+                    {formatDubaiDate(bookingDeadline(item)!, locale)}
+                  </Text>
+                ) : null}
+              </View>
             </Pressable>
           );
         }}
@@ -232,6 +280,56 @@ export function BookingsScreen({
               <StatusBadge state={selected.state} locale={locale} />
 
               {(() => {
+                const stepIndex =
+                  selected.state === "CONFIRMED"
+                    ? 3
+                    : ["PAYMENT_DUE", "PAYMENT_CHECKING"].includes(selected.state)
+                      ? 2
+                      : selected.state === "OFFER_PENDING"
+                        ? 1
+                        : selected.state === "REQUESTED"
+                          ? 0
+                          : -1;
+                if (stepIndex < 0) return null;
+                return (
+                  <View style={styles.timeline}>
+                    {copy.steps.map((label, idx) => {
+                      const done = idx < stepIndex;
+                      const current = idx === stepIndex;
+                      return (
+                        <View key={label} style={styles.timelineItem}>
+                          <View
+                            style={[
+                              styles.timelineDot,
+                              done && styles.timelineDotDone,
+                              current && styles.timelineDotCurrent,
+                            ]}
+                          >
+                            <Text
+                              style={[
+                                styles.timelineDotText,
+                                (done || current) && styles.timelineDotTextActive,
+                              ]}
+                            >
+                              {idx + 1}
+                            </Text>
+                          </View>
+                          <Text
+                            style={[
+                              styles.timelineLabel,
+                              current && styles.timelineLabelCurrent,
+                            ]}
+                          >
+                            {label}
+                          </Text>
+                        </View>
+                      );
+                    })}
+                  </View>
+                );
+              })()}
+
+              {(() => {
                 const status = bookingStatusCopy(locale, selected.state);
                 const deadline = bookingDeadline(selected);
                 return (
@@ -240,7 +338,11 @@ export function BookingsScreen({
                     <Text style={styles.val}>{status.place}</Text>
                     <Text style={styles.label}>{copy.requiredAction}</Text>
                     <Text style={styles.val}>{status.action}</Text>
-                    <Text style={styles.label}>{copy.deadline}</Text>
+                    <Text style={styles.label}>
+                      {selected.state === "PAYMENT_CHECKING"
+                        ? copy.reviewDeadline
+                        : copy.deadline}
+                    </Text>
                     <Text style={styles.val}>
                       {deadline
                         ? `${formatDubaiDate(deadline, locale)} (${copy.dubaiTime})`
@@ -250,16 +352,75 @@ export function BookingsScreen({
                 );
               })()}
 
-              {selected.offer ? (
+              {selected.offer && selected.state === "OFFER_PENDING" ? (
                 <View style={styles.offerCard}>
                   <Text style={styles.offerTitle}>
-                    {formatMoney(selected.offer.amountFils, locale)}
+                    {copy.proposedOffer} · {formatMoney(selected.offer.amountFils, locale)}
+                  </Text>
+                  <Text style={styles.label}>{copy.originalRequest}</Text>
+                  <Text style={styles.meta}>
+                    {selected.snapshot.children.map((c) => c.firstName).join(", ")} ·{" "}
+                    {formatDubaiDate(selected.snapshot.startsAt, locale)} ·{" "}
+                    {formatMoney(selected.amount_fils, locale)}
+                  </Text>
+                  <Text style={styles.label}>{copy.proposedOffer}</Text>
+                  <Text style={styles.val}>
+                    {(selected.offer.childIds?.length
+                      ? selected.snapshot.children
+                          .filter((c) => c.id && selected.offer?.childIds?.includes(c.id))
+                          .map((c) => c.firstName)
+                          .join(", ")
+                      : selected.snapshot.children.map((c) => c.firstName).join(", "))}{" "}
+                    ·{" "}
+                    {formatDubaiDate(selected.offer.startsAt ?? selected.snapshot.startsAt, locale)}{" "}
+                    · {formatMoney(selected.offer.amountFils, locale)}
                   </Text>
                   {selected.offer.reason ? (
-                    <Text style={styles.val}>{selected.offer.reason}</Text>
+                    <Text style={styles.meta}>{selected.offer.reason}</Text>
                   ) : null}
+                  <Text style={styles.deadlineMeta}>
+                    {copy.offerExpires}: {formatDubaiDate(selected.offer.expiresAt, locale)} (
+                    {copy.dubaiTime})
+                  </Text>
                 </View>
               ) : null}
+
+              {selected.offer &&
+              ["PAYMENT_DUE", "PAYMENT_CHECKING", "CONFIRMED"].includes(selected.state) ? (
+                <View style={styles.archivedOfferCard}>
+                  <Text style={styles.summaryLabel}>{copy.acceptedOffer}</Text>
+                  {selected.offer.reason ? (
+                    <Text style={styles.meta}>{selected.offer.reason}</Text>
+                  ) : null}
+                  <Text style={styles.deadlineMeta}>{copy.acceptedOfferNote}</Text>
+                </View>
+              ) : null}
+
+              {selected.payments?.map((payment, i) => (
+                <View key={`pay-${i}`} style={styles.archivedOfferCard}>
+                  <Text style={styles.summaryLabel}>
+                    {copy.payment} · {paymentStatusLabel(payment.status, locale)}
+                  </Text>
+                  <Text style={styles.meta}>
+                    {payment.reference.startsWith("STRIPE-TEST:")
+                      ? locale === "ar"
+                        ? "وضع اختبار Stripe"
+                        : "Stripe test mode"
+                      : payment.reference}
+                  </Text>
+                </View>
+              ))}
+
+              {selected.refunds?.map((refund, i) => (
+                <View key={`ref-${i}`} style={styles.archivedOfferCard}>
+                  <Text style={styles.summaryLabel}>
+                    {copy.refund} · {refundStatusLabel(refund.status, locale)}
+                  </Text>
+                  <Text style={styles.meta}>
+                    {formatMoney(refund.amount_fils, locale)}
+                  </Text>
+                </View>
+              ))}
 
               {actionError ? (
                 <Text style={styles.error}>{actionError}</Text>
@@ -351,6 +512,35 @@ export function BookingsScreen({
                   />
                 </View>
               ) : null}
+
+              {["DECLINED", "EXPIRED"].includes(selected.state) && alternatives ? (
+                <RecommendedAlternatives
+                  items={alternatives.items}
+                  locale={locale}
+                  multiAgeMismatch={alternatives.multi_age_mismatch}
+                  onOpenActivity={
+                    onSelectActivity
+                      ? (activityId) => {
+                          void apiFetch<Activity>(`/activities/${activityId}`, { token })
+                            .then((activity) => {
+                              setSelected(null);
+                              onSelectActivity(activity);
+                            })
+                            .catch(() => undefined);
+                        }
+                      : undefined
+                  }
+                  heading={
+                    selected.state === "EXPIRED"
+                      ? locale === "ar"
+                        ? "انتهت صلاحية الطلب — استكشف خيارات أخرى"
+                        : "Request expired — explore similar activities"
+                      : locale === "ar"
+                        ? "استكشف أنشطة مشابهة"
+                        : "Explore similar activities"
+                  }
+                />
+              ) : null}
             </ScrollView>
           ) : null}
         </SafeAreaView>
@@ -396,7 +586,53 @@ const styles = StyleSheet.create({
   },
   summaryLabel: { fontSize: 13, fontWeight: "700", color: colors.text },
   summaryAction: { fontSize: 12, color: colors.supportingText },
+  priceRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    flexWrap: "wrap",
+    gap: spacing.xs,
+  },
   price: { fontSize: 16, fontWeight: "800", color: colors.text },
+  deadlineMeta: { fontSize: 12, color: colors.supportingText, fontWeight: "600" },
+  timeline: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    gap: spacing.xs,
+    backgroundColor: colors.surface,
+    borderRadius: radius.input,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: spacing.md,
+  },
+  timelineItem: { flex: 1, alignItems: "center", gap: 4 },
+  timelineDot: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: colors.neutralBg,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  timelineDotDone: { backgroundColor: colors.secondary },
+  timelineDotCurrent: { backgroundColor: colors.primary },
+  timelineDotText: { fontSize: 12, fontWeight: "700", color: colors.supportingText },
+  timelineDotTextActive: { color: colors.surface },
+  timelineLabel: {
+    fontSize: 10,
+    fontWeight: "600",
+    color: colors.supportingText,
+    textAlign: "center",
+  },
+  timelineLabelCurrent: { color: colors.text, fontWeight: "700" },
+  archivedOfferCard: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.input,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: spacing.md,
+    gap: 4,
+  },
   modalRoot: { flex: 1, backgroundColor: colors.background },
   modalContent: { padding: spacing.lg, gap: spacing.md },
   closeBtn: { minHeight: CONTROL_TARGET, justifyContent: "center" },

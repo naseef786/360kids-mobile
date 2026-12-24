@@ -25,6 +25,7 @@ import type {
   Session,
 } from "../types";
 import { ActionButton, PaginationBar } from "../components/Ui";
+import { GuestBookingForm } from "./GuestBooking";
 
 export function ActivityDetailModal({
   activity,
@@ -34,6 +35,7 @@ export function ActivityDetailModal({
   onClose,
   onGoToProfile,
   onBooked,
+  onGuestTrack,
 }: {
   activity: Activity | null;
   locale: Locale;
@@ -42,6 +44,7 @@ export function ActivityDetailModal({
   onClose: () => void;
   onGoToProfile: () => void;
   onBooked: () => void;
+  onGuestTrack: (id: string) => void;
 }) {
   const copy = mobileCopy[locale].detail;
   const [sessions, setSessions] = useState<Session[]>([]);
@@ -200,7 +203,7 @@ export function ActivityDetailModal({
     <Modal visible={Boolean(activity)} animationType="slide" onRequestClose={onClose}>
       <SafeAreaView style={[styles.root, { direction: locale === "ar" ? "rtl" : "ltr" }]}>
         {activity ? (
-          <ScrollView contentContainerStyle={styles.content}>
+          <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
             <Pressable onPress={onClose} style={styles.backBtn}>
               <Text style={styles.backText}>← {copy.back}</Text>
             </Pressable>
@@ -255,7 +258,7 @@ export function ActivityDetailModal({
                       accessibilityState={{ checked: chosen, disabled: full }}
                       onPress={() => {
                         setSessionId(s.id);
-                        void saveBookingIntent(activity.id, s.id);
+                        void saveBookingIntent(activity.id, s.id).catch(() => { /* The selection remains available in this session. */ });
                       }}
                       style={[
                         styles.option,
@@ -280,9 +283,14 @@ export function ActivityDetailModal({
             </View>}
 
             {!token ? (
-              <ActionButton
-                title={copy.signInToRequest}
-                onPress={() => {
+              <GuestBookingForm
+                key={activity.id}
+                activity={activity}
+                sessionId={sessionId}
+                locale={locale}
+                loading={loading}
+                onTrack={onGuestTrack}
+                onSignIn={() => {
                   onClose();
                   onGoToProfile();
                 }}
